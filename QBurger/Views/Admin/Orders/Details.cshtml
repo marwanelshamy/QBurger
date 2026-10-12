@@ -1,0 +1,183 @@
+﻿@model OrderDetailViewModel
+@using QBurger.ViewModels.Admin
+@using QBurger.Core.Enums
+
+@{
+    Layout = "_AdminLayout";
+    ViewData["Title"] = $"أوردر {Model.OrderNumber}";
+
+    var statusLabels = new Dictionary<OrderStatus, string>
+    {
+        { OrderStatus.Pending, "قيد الانتظار" },
+        { OrderStatus.Confirmed, "تم التأكيد" },
+        { OrderStatus.Preparing, "جاري التحضير" },
+        { OrderStatus.OutForDelivery, "خارج للتوصيل" },
+        { OrderStatus.ReadyForPickup, "جاهز للاستلام" },
+        { OrderStatus.Completed, "مكتمل" },
+        { OrderStatus.Cancelled, "ملغي" }
+    };
+
+    var paymentLabels = new Dictionary<PaymentStatus, string>
+    {
+        { PaymentStatus.Pending, "لم يُدفع" },
+        { PaymentStatus.Paid, "مدفوع" },
+        { PaymentStatus.Failed, "فشل الدفع" },
+        { PaymentStatus.Refunded, "مسترجع" }
+    };
+
+    var methodLabels = new Dictionary<PaymentMethod, string>
+    {
+        { PaymentMethod.CashOnDelivery, "الدفع عند الاستلام" },
+        { PaymentMethod.Card, "فيزا / كارت" }
+    };
+
+    var typeLabels = new Dictionary<FulfillmentType, string>
+    {
+        { FulfillmentType.Delivery, "توصيل" },
+        { FulfillmentType.Pickup, "استلام" }
+    };
+}
+
+<div class="qad-page">
+    <div class="qad-welcome">
+        <div>
+            <div class="qad-welcome-eyebrow">🧾 تفاصيل الطلب</div>
+            <h2 class="qad-welcome-title">@Model.OrderNumber</h2>
+            <p class="qad-welcome-sub">@Model.CreatedAt.ToLocalTime().ToString("dd MMM yyyy, HH:mm")</p>
+        </div>
+        <span class="qao-status qao-status-@Model.Status.ToString().ToLower() qado-status-big">
+            @statusLabels[Model.Status]
+        </span>
+    </div>
+
+    @if (TempData["Success"] != null)
+    {
+        <div class="qad-toast qad-toast-success">✅ @TempData["Success"]</div>
+    }
+
+    <div class="qod-layout">
+        <div class="qod-main">
+
+            <!-- بيانات العميل -->
+            <div class="qad-card qod-card">
+                <h5 class="qod-card-title">بيانات العميل</h5>
+                <div class="qod-info-grid">
+                    <div class="qod-info-item">
+                        <span class="qod-info-label">العميل</span>
+                        <span class="qod-info-value">@Model.CustomerName</span>
+                    </div>
+                    <div class="qod-info-item">
+                        <span class="qod-info-label">الموبايل</span>
+                        <span class="qod-info-value" dir="ltr">@(Model.CustomerPhone ?? "—")</span>
+                    </div>
+                    <div class="qod-info-item">
+                        <span class="qod-info-label">الفرع</span>
+                        <span class="qod-info-value">@Model.BranchName</span>
+                    </div>
+                    <div class="qod-info-item">
+                        <span class="qod-info-label">نوع الطلب</span>
+                        <span class="qod-info-value">@typeLabels[Model.FulfillmentType]</span>
+                    </div>
+                    @if (Model.FulfillmentType == FulfillmentType.Delivery)
+                    {
+                        <div class="qod-info-item qod-info-wide">
+                            <span class="qod-info-label">العنوان</span>
+                            <span class="qod-info-value">@(Model.DeliveryAddress ?? "—")</span>
+                        </div>
+                    }
+                    <div class="qod-info-item">
+                        <span class="qod-info-label">طريقة الدفع</span>
+                        <span class="qod-info-value">@methodLabels[Model.PaymentMethod]</span>
+                    </div>
+                    <div class="qod-info-item">
+                        <span class="qod-info-label">حالة الدفع</span>
+                        <span class="qad-badge @(Model.PaymentStatus == PaymentStatus.Paid ? "qad-badge-success" : "qad-badge-warn")">
+                            @paymentLabels[Model.PaymentStatus]
+                        </span>
+                    </div>
+                </div>
+
+                @if (!string.IsNullOrEmpty(Model.SpecialInstructions))
+                {
+                    <div class="qod-note">📝 @Model.SpecialInstructions</div>
+                }
+            </div>
+
+            <!-- الأصناف -->
+            <div class="qad-card qod-card">
+                <h5 class="qod-card-title">أصناف الطلب</h5>
+                <div class="qod-items">
+                    @foreach (var item in Model.Items)
+                    {
+                        <div class="qod-item">
+                            <div class="qod-item-qty">@item.Quantity×</div>
+                            <div class="qod-item-info">
+                                <div class="qod-item-name">@item.ProductName</div>
+                                @if (item.Extras.Any())
+                                {
+                                    <div class="qod-item-extras">
+                                        @foreach (var extra in item.Extras)
+                                        {
+                                            <span class="qac-extra-tag">@extra</span>
+                                        }
+                                    </div>
+                                }
+                                @if (!string.IsNullOrEmpty(item.SpecialInstructions))
+                                {
+                                    <div class="qod-item-note">ملاحظة: @item.SpecialInstructions</div>
+                                }
+                            </div>
+                            <div class="qod-item-price">@item.LineTotal.ToString("0.00") ج</div>
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+
+        <div class="qod-side">
+            <!-- الإجماليات -->
+            <div class="qac-summary-card">
+                <h5>الإجماليات</h5>
+                <div class="qac-summary-row">
+                    <span>الإجمالي الفرعي</span>
+                    <span>@Model.Subtotal.ToString("0.00") ج</span>
+                </div>
+                <div class="qac-summary-row">
+                    <span>الخصم</span>
+                    <span class="qod-discount-text">-@Model.DiscountAmount.ToString("0.00") ج</span>
+                </div>
+                <div class="qac-summary-row">
+                    <span>رسوم التوصيل</span>
+                    <span>@Model.DeliveryFee.ToString("0.00") ج</span>
+                </div>
+                <div class="qac-summary-row qac-summary-total">
+                    <span>الإجمالي</span>
+                    <span>@Model.Total.ToString("0.00") ج</span>
+                </div>
+
+                <a asp-action="DownloadInvoice" asp-route-id="@Model.Id" class="btn btn-outline-light w-100 mt-3">
+                    تحميل الفاتورة (PDF)
+                </a>
+            </div>
+
+            <!-- تحديث الحالة -->
+            <div class="qad-card qod-status-card">
+                <h5 class="qod-card-title">تحديث الحالة</h5>
+                <div class="qod-status-options">
+                    @foreach (var status in Enum.GetValues<OrderStatus>())
+                    {
+                        <form asp-action="UpdateStatus" asp-route-id="@Model.Id" method="post">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="newStatus" value="@status" />
+                            <button type="submit" class="qod-status-btn qao-status-@status.ToString().ToLower() @(status == Model.Status ? "qod-status-btn-active" : "")">
+                                @statusLabels[status]
+                            </button>
+                        </form>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <a asp-action="Index" class="btn btn-outline-secondary mt-3">رجوع للأوردرات</a>
+</div>

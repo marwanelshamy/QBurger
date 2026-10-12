@@ -1,0 +1,166 @@
+﻿@model ProductDetailViewModel
+@using QBurger.ViewModels.Menu
+
+@{
+    ViewData["Title"] = Model.Name;
+}
+
+<div class="row">
+    <div class="col-md-5">
+        @if (!string.IsNullOrEmpty(Model.ImageUrl))
+        {
+            <img src="@Model.ImageUrl" alt="@Model.Name" class="img-fluid rounded" style="border-radius: var(--qb-radius);" />
+        }
+        else
+        {
+            <div class="qb-empty-img rounded" style="height:300px; border-radius: var(--qb-radius);">🍔</div>
+        }
+    </div>
+
+    <div class="col-md-7">
+        <h2>@Model.Name</h2>
+
+        @if (Model.AverageRating.HasValue)
+        {
+            <div class="qb-rating-summary mb-2">
+                <span class="qb-rating-big">@Model.AverageRating.Value.ToString("0.0")</span>
+                <div>
+                    <div class="qb-rating-stars-small">
+                        @for (int s = 1; s <= 5; s++)
+                        {
+                            <span class="@(s <= Math.Round(Model.AverageRating.Value) ? "qb-star-filled" : "")" style="color: var(--qb-card-border);">★</span>
+                        }
+                    </div>
+                    <span class="text-muted small">@Model.ReviewCount تقييم</span>
+                </div>
+            </div>
+        }
+        <p class="text-muted">@Model.Description</p>
+
+        <div class="mb-3">
+            @if (Model.HasDiscount)
+            {
+                <span class="text-decoration-line-through text-muted me-2 fs-5">@Model.OriginalPrice.ToString("0.00") جنيه</span>
+                <span class="fw-bold text-danger fs-4">@Model.EffectivePrice.ToString("0.00") جنيه</span>
+            }
+            else
+            {
+                <span class="fw-bold fs-4">@Model.EffectivePrice.ToString("0.00") جنيه</span>
+            }
+        </div>
+
+        <form asp-controller="Cart" asp-action="Add" method="post">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="productId" value="@Model.Id" />
+            <input type="hidden" name="branchId" value="@Model.BranchId" />
+
+            @if (Model.AvailableExtras.Any())
+            {
+                <h5 class="mb-3">🧂 ضيف إضافات</h5>
+                <div class="qb-extras-grid mb-4">
+                    @foreach (var extra in Model.AvailableExtras)
+                    {
+                        <label class="qb-extra-card" for="extra_@extra.Id">
+                            <input class="qb-extra-input" type="checkbox" name="extraIds" value="@extra.Id" id="extra_@extra.Id" />
+                            <span class="qb-extra-check">✓</span>
+                            <span class="qb-extra-name">@extra.Name</span>
+                            <span class="qb-extra-price">+@extra.Price.ToString("0.00") ج</span>
+                        </label>
+                    }
+                </div>
+            }
+
+            <div class="mb-3">
+                <label for="specialInstructions" class="form-label">ملاحظات خاصة (اختياري)</label>
+                <textarea name="specialInstructions" id="specialInstructions" class="form-control" rows="2" placeholder="مثال: من غير بصل"></textarea>
+            </div>
+
+            <div class="d-flex align-items-center gap-3 mb-3">
+                <label for="quantity" class="form-label mb-0">الكمية</label>
+                <input type="number" name="quantity" id="quantity" value="1" min="1" class="form-control" style="width:80px;" />
+            </div>
+
+            <button type="submit" class="btn btn-primary btn-lg">أضف للسلة</button>
+            <a asp-action="Index" asp-route-branchId="@Model.BranchId" class="btn btn-outline-secondary btn-lg">رجوع للمنيو</a>
+        </form>
+    </div>
+</div>
+
+<hr class="mt-5" />
+
+<div class="row">
+    <div class="col-md-7">
+        <h4>التقييمات @(Model.ReviewCount > 0 ? $"({Model.ReviewCount})" : "")</h4>
+
+        @if (TempData["Success"] != null)
+        {
+            <div class="alert alert-success">@TempData["Success"]</div>
+        }
+        @if (TempData["Error"] != null)
+        {
+            <div class="alert alert-danger">@TempData["Error"]</div>
+        }
+
+        @if (!Model.Reviews.Any())
+        {
+            <p class="text-muted">مفيش تقييمات لحد دلوقتي — كن أول حد يقيّم!</p>
+        }
+
+        <div class="qb-reviews-list">
+            @foreach (var review in Model.Reviews)
+            {
+                <div class="qb-review-card">
+                    <div class="qb-review-avatar">@review.ReviewerName.Substring(0, 1).ToUpper()</div>
+                    <div class="qb-review-content">
+                        <div class="qb-review-header">
+                            <span class="qb-review-name">@review.ReviewerName</span>
+                            <span class="qb-review-date">@review.CreatedAt.ToLocalTime().ToString("dd MMM yyyy")</span>
+                        </div>
+                        <div class="qb-review-stars">
+                            @for (int s = 1; s <= 5; s++)
+                            {
+                                <span class="qb-star @(s <= review.Rating ? "qb-star-filled" : "")" style="animation-delay:@((s - 1) * 0.08)s">★</span>
+                            }
+                        </div>
+                        @if (!string.IsNullOrEmpty(review.Comment))
+                        {
+                            <p class="qb-review-comment">@review.Comment</p>
+                        }
+                    </div>
+                </div>
+            }
+        </div>
+
+        @if (User.Identity?.IsAuthenticated == true)
+        {
+            <h5 class="mt-4">اكتب تقييمك</h5>
+            <form asp-controller="Review" asp-action="Submit" method="post">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="ProductId" value="@Model.Id" />
+                <input type="hidden" name="branchId" value="@Model.BranchId" />
+
+                <div class="mb-2">
+                    <label class="form-label">التقييم</label>
+                    <select name="Rating" class="form-select" style="width:150px;">
+                        <option value="5">★★★★★ (5)</option>
+                        <option value="4">★★★★☆ (4)</option>
+                        <option value="3">★★★☆☆ (3)</option>
+                        <option value="2">★★☆☆☆ (2)</option>
+                        <option value="1">★☆☆☆☆ (1)</option>
+                    </select>
+                </div>
+
+                <div class="mb-2">
+                    <label class="form-label">تعليق (اختياري)</label>
+                    <textarea name="Comment" class="form-control" rows="2" maxlength="1000"></textarea>
+                </div>
+
+                <button type="submit" class="btn btn-primary btn-sm">إرسال التقييم</button>
+            </form>
+        }
+        else
+        {
+            <p class="mt-3"><a asp-controller="Account" asp-action="Login">سجّل دخول</a> عشان تقدر تقيّم.</p>
+        }
+    </div>
+</div>

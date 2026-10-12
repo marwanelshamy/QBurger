@@ -1,0 +1,119 @@
+﻿@model List<PromoCodeListItemViewModel>
+@using QBurger.ViewModels.Admin
+
+@{
+    Layout = "_AdminLayout";
+    ViewData["Title"] = "أكواد الخصم";
+}
+
+<div class="qad-page">
+    <div class="qad-welcome">
+        <div>
+            <div class="qad-welcome-eyebrow">🏷️ إدارة الكوبونات</div>
+            <h2 class="qad-welcome-title">أكواد الخصم</h2>
+            <p class="qad-welcome-sub">@Model.Count كود — تابع الاستخدام وتحكم في الصلاحية</p>
+        </div>
+        <a asp-action="Create" class="btn btn-primary">+ كود جديد</a>
+    </div>
+
+    @if (TempData["Success"] != null)
+    {
+        <div class="qad-toast qad-toast-success">✅ @TempData["Success"]</div>
+    }
+    @if (TempData["Error"] != null)
+    {
+        <div class="qad-toast qad-toast-error">⚠️ @TempData["Error"]</div>
+    }
+
+    @if (!Model.Any())
+    {
+        <p class="text-muted text-center py-5">مفيش أكواد خصم لسه — دوس "كود جديد" عشان تضيف أول كود.</p>
+    }
+    else
+    {
+        <div class="qad-card qad-table-card">
+            <div class="table-responsive">
+                <table class="table align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th>الكود</th>
+                            <th>الخصم</th>
+                            <th>أقل قيمة طلب</th>
+                            <th>الفترة</th>
+                            <th>الاستخدام</th>
+                            <th>الحالة</th>
+                            <th style="width:280px;"></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @{
+                            int i = 0;
+                        }
+                        @foreach (var c in Model)
+                        {
+                            i++;
+                            <tr class="qad-row-in" style="--d:@(i % 10)">
+                                <td><code class="qpc-code">@c.Code</code></td>
+                                <td class="fw-bold">
+                                    @if (c.IsPercentage)
+                                    {
+                                        <span>@c.Value.ToString("0.##")%</span>
+                                    }
+                                    else
+                                    {
+                                        <span>@c.Value.ToString("0.00") ج</span>
+                                    }
+                                </td>
+                                <td>@(c.MinOrderAmount.HasValue ? $"{c.MinOrderAmount:0.00} ج" : "—")</td>
+                                <td class="small text-muted">
+                                    @c.StartDate.ToString("dd MMM yyyy")
+                                    @(c.EndDate.HasValue ? $" → {c.EndDate.Value:dd MMM yyyy}" : " → مفتوح")
+                                </td>
+                                <td>
+                                    <div class="qpc-usage">
+                                        <span>@c.TimesUsed@(c.UsageLimit.HasValue ? $" / {c.UsageLimit}" : "")</span>
+                                        @if (c.UsageLimit.HasValue)
+                                        {
+                                            var pct = c.UsageLimit > 0 ? Math.Min(100, c.TimesUsed * 100 / c.UsageLimit.Value) : 0;
+                                            <div class="qpc-usage-track"><div class="qpc-usage-fill" style="width:@(pct)%"></div></div>
+                                        }
+                                    </div>
+                                </td>
+                                <td>
+                                    @if (c.IsCurrentlyValid)
+                                    {
+                                        <span class="qad-badge qad-badge-success">شغال</span>
+                                    }
+                                    else if (c.IsActive)
+                                    {
+                                        <span class="qad-badge qad-badge-warn">منتهي/مجدول</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="qad-badge qad-badge-muted">متوقف</span>
+                                    }
+                                </td>
+                                <td>
+                                    <div class="d-flex gap-1 flex-wrap">
+                                        <a asp-action="Edit" asp-route-id="@c.Id" class="btn btn-sm btn-outline-primary">تعديل</a>
+                                        <form asp-action="Toggle" asp-route-id="@c.Id" method="post" class="d-inline">
+                                            @Html.AntiForgeryToken()
+                                            <button type="submit" class="btn btn-sm btn-outline-warning">
+                                                @(c.IsActive ? "إيقاف" : "تفعيل")
+                                            </button>
+                                        </form>
+                                        <form asp-action="Delete" asp-route-id="@c.Id" method="post" class="d-inline"
+                                              data-confirm="حذف الكود ده نهائيًا؟">
+                                            @Html.AntiForgeryToken()
+                                            <button type="submit" class="btn btn-sm btn-outline-danger">حذف</button>
+                                        </form>
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    }
+</div>

@@ -1,0 +1,244 @@
+﻿@using QBurger.Middleware
+@{
+    Layout = "_AdminLayout";
+}
+@model DashboardViewModel
+@using QBurger.ViewModels.Admin
+
+@{
+    ViewData["Title"] = "لوحة التحكم";
+    var hour = DateTime.Now.Hour;
+    var greeting = hour < 12 ? "صباح الخير" : (hour < 18 ? "مساء الخير" : "مساء الخير");
+    var wave = hour < 12 ? "☀️" : "🌙";
+}
+
+<div class="qad-page">
+
+    <!-- ===== Header ===== -->
+    <div class="qad-welcome">
+        <div>
+            <div class="qad-welcome-eyebrow">@wave @greeting</div>
+            <h2 class="qad-welcome-title">أهلًا، @(User.Identity?.Name?.Split('@')[0] ?? "Admin")</h2>
+            <p class="qad-welcome-sub">ده ملخص أداء المطعم النهاردة</p>
+        </div>
+        <div class="qad-welcome-date">@DateTime.Now.ToString("dddd، d MMMM yyyy")</div>
+    </div>
+
+    @if (Model.PendingOrdersCount > 0)
+    {
+        <a asp-controller="AdminOrders" asp-action="Index" asp-route-status="Pending" class="qad-alert">
+            <span class="qad-alert-dot"></span>
+            <span class="qad-alert-icon">🔔</span>
+            <span class="qad-alert-text">
+                <strong>@Model.PendingOrdersCount أوردر</strong> لسه محتاج تأكيد — دوس عشان تراجعهم دلوقتي
+            </span>
+            <span class="qad-alert-arrow">←</span>
+        </a>
+    }
+
+    <!-- ===== Stat Cards ===== -->
+    <div class="qad-stats">
+        <div class="qad-stat-card qad-stat-1" style="--d:0">
+            <div class="qad-stat-icon">💰</div>
+            <div class="qad-stat-label">إيرادات النهاردة</div>
+            <div class="qad-stat-value"><span class="qad-count" data-count="@Model.RevenueToday.ToString("0")">0</span> <small>جنيه</small></div>
+        </div>
+
+        <div class="qad-stat-card qad-stat-2" style="--d:1">
+            <div class="qad-stat-icon">🧾</div>
+            <div class="qad-stat-label">أوردرات النهاردة</div>
+            <div class="qad-stat-value"><span class="qad-count" data-count="@Model.OrdersToday">0</span></div>
+        </div>
+
+        <div class="qad-stat-card qad-stat-3" style="--d:2">
+            <div class="qad-stat-icon">📈</div>
+            <div class="qad-stat-label">إيرادات آخر 30 يوم</div>
+            <div class="qad-stat-value"><span class="qad-count" data-count="@Model.Revenue30Days.ToString("0")">0</span> <small>جنيه</small></div>
+        </div>
+
+        <div class="qad-stat-card qad-stat-4 @(Model.PendingOrdersCount > 0 ? "qad-stat-warn" : "")" style="--d:3">
+            <div class="qad-stat-icon">⏳</div>
+            <div class="qad-stat-label">أوردرات معلّقة</div>
+            <div class="qad-stat-value"><span class="qad-count" data-count="@Model.PendingOrdersCount">0</span></div>
+        </div>
+    </div>
+
+    <!-- ===== Chart + Top Products ===== -->
+    <div class="qad-row">
+        <div class="qad-card qad-chart-card">
+            <div class="qad-card-head">
+                <h5>الإيرادات آخر 7 أيام</h5>
+                <span class="qad-card-badge">EGP</span>
+            </div>
+            <canvas id="qadRevenueChart" height="110"></canvas>
+        </div>
+
+        <div class="qad-card qad-top-card">
+            <div class="qad-card-head">
+                <h5>الأكتر مبيعًا</h5>
+                <span class="qad-card-badge">30 يوم</span>
+            </div>
+
+            @if (!Model.TopProducts.Any())
+            {
+                <p class="text-muted text-center py-4 mb-0">مفيش بيانات مبيعات لسه</p>
+            }
+            else
+            {
+                var maxQty = Model.TopProducts.Max(p => p.QuantitySold);
+                <div class="qad-top-list">
+                    @foreach (var (p, idx) in Model.TopProducts.Select((p, i) => (p, i)))
+                    {
+                        var pct = maxQty > 0 ? (p.QuantitySold * 100 / maxQty) : 0;
+                        <div class="qad-top-item" style="--d:@(idx)">
+                            <div class="qad-top-rank">#@(idx + 1)</div>
+                            <div class="qad-top-info">
+                                <div class="qad-top-name">@p.ProductName</div>
+                                <div class="qad-top-bar-track">
+                                    <div class="qad-top-bar-fill" style="--w:@pct%"></div>
+                                </div>
+                            </div>
+                            <div class="qad-top-qty">@p.QuantitySold</div>
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+    </div>
+
+    <!-- ===== Quick Access ===== -->
+    <h5 class="qad-section-title">وصول سريع</h5>
+    <div class="qad-quick-grid">
+        <a asp-controller="AdminMenu" asp-action="Index" class="qad-quick-card" style="--d:0">
+            <span class="qad-quick-icon" style="--c1:#ff3b3b;--c2:#a01f1f;">📋</span>
+            <span class="qad-quick-title">المنيو</span>
+            <span class="qad-quick-desc">إدارة المنتجات والأسعار</span>
+        </a>
+        <a asp-controller="AdminOrders" asp-action="Index" class="qad-quick-card" style="--d:1">
+            <span class="qad-quick-icon" style="--c1:#ff9d00;--c2:#cc7a00;">🧾</span>
+            <span class="qad-quick-title">الأوردرات</span>
+            <span class="qad-quick-desc">متابعة وتحديث الطلبات</span>
+        </a>
+        <a asp-controller="AdminOffers" asp-action="Index" class="qad-quick-card" style="--d:2">
+            <span class="qad-quick-icon" style="--c1:#ffc94d;--c2:#e0a300;">🔥</span>
+            <span class="qad-quick-title">العروض</span>
+            <span class="qad-quick-desc">جدولة الخصومات</span>
+        </a>
+        <a asp-controller="AdminBranch" asp-action="Index" class="qad-quick-card" style="--d:3">
+            <span class="qad-quick-icon" style="--c1:#2fd9a8;--c2:#1a8f72;">📍</span>
+            <span class="qad-quick-title">الفروع</span>
+            <span class="qad-quick-desc">إدارة الفروع والتوصيل</span>
+        </a>
+        <a asp-controller="AdminExtras" asp-action="Index" class="qad-quick-card" style="--d:4">
+            <span class="qad-quick-icon" style="--c1:#3be07f;--c2:#128c7e;">🧂</span>
+            <span class="qad-quick-title">الإضافات</span>
+            <span class="qad-quick-desc">إدارة الصوصات والتوبينج</span>
+        </a>
+        <a asp-controller="AdminPromoCodes" asp-action="Index" class="qad-quick-card" style="--d:5">
+            <span class="qad-quick-icon" style="--c1:#8e6bff;--c2:#5a3fd6;">🏷️</span>
+            <span class="qad-quick-title">أكواد الخصم</span>
+            <span class="qad-quick-desc">إنشاء كوبونات الخصم</span>
+        </a>
+        <a asp-controller="AdminReviews" asp-action="Index" class="qad-quick-card" style="--d:6">
+            <span class="qad-quick-icon" style="--c1:#ffb84d;--c2:#d9822b;">⭐</span>
+            <span class="qad-quick-title">التقييمات</span>
+            <span class="qad-quick-desc">مراجعة تقييمات العملاء</span>
+        </a>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"
+            integrity="sha384-e6nUZLBkQ86NJ6TVVKAeSaK8jWa3NhkYWZFomE39AvDbQWeie9PlQqM3pmYW5d1g"
+            crossorigin="anonymous"></script>
+    <script nonce="@Context.CspNonce()">
+        // ---------- عدّاد الأرقام ----------
+        document.querySelectorAll('.qad-count').forEach(el => {
+        const target = parseFloat(el.dataset.count) || 0;
+        const duration = 1300;
+        const start = performance.now();
+        function tick(now) {
+        const p = Math.min((now - start) / duration, 1);
+        const eased = 1 - Math.pow(1 - p, 3);
+        el.textContent = Math.round(target * eased).toLocaleString('en-US');
+        if (p < 1) requestAnimationFrame(tick);
+        }
+        requestAnimationFrame(tick);
+        });
+
+        // ---------- Chart.js ----------
+        const ctx = document.getElementById('qadRevenueChart').getContext('2d');
+        const gradient = ctx.createLinearGradient(0, 0, 0, 200);
+        gradient.addColorStop(0, 'rgba(255, 59, 59, 0.35)');
+        gradient.addColorStop(1, 'rgba(255, 59, 59, 0)');
+
+        function chartColors() {
+        const dark = document.documentElement.dataset.theme === 'dark';
+        return {
+        grid: dark ? 'rgba(255,255,255,0.06)' : 'rgba(80,30,15,0.08)',
+        tick: dark ? '#b08a7a' : '#7f665a',
+        tipBg: dark ? '#2b1212' : '#ffffff',
+        tipBorder: dark ? '#3d1a1a' : '#eaddd2',
+        tipTitle: dark ? '#ffffff' : '#1f0e0a',
+        tipBody: dark ? '#f5e8e0' : '#2e1c15',
+        point: dark ? '#ffc94d' : '#f08000',
+        pointBorder: dark ? '#1a0a0a' : '#ffffff'
+        };
+        }
+
+        const c0 = chartColors();
+        const chart = new Chart(ctx, {
+        type: 'line',
+        data: {
+        labels: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.RevenueLast7Days.Select(p => p.DateLabel))),
+        datasets: [{
+        label: 'الإيرادات',
+        data: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.RevenueLast7Days.Select(p => p.Revenue))),
+        borderColor: '#ff3b3b',
+        backgroundColor: gradient,
+        fill: true,
+        tension: 0.4,
+        pointRadius: 4,
+        pointBackgroundColor: c0.point,
+        pointBorderColor: c0.pointBorder,
+        pointBorderWidth: 2,
+        pointHoverRadius: 7
+        }]
+        },
+        options: {
+        responsive: true,
+        animation: { duration: 1400, easing: 'easeOutCubic' },
+        plugins: {
+        legend: { display: false },
+        tooltip: {
+        backgroundColor: c0.tipBg, borderColor: c0.tipBorder, borderWidth: 1,
+        titleColor: c0.tipTitle, bodyColor: c0.tipBody, padding: 10, cornerRadius: 10
+        }
+        },
+        scales: {
+        y: { beginAtZero: true, grid: { color: c0.grid }, ticks: { color: c0.tick } },
+        x: { grid: { display: false }, ticks: { color: c0.tick } }
+        }
+        }
+        });
+
+        // re-color the chart live when the theme is toggled
+        document.addEventListener('qb-theme-change', () => {
+        const c = chartColors();
+        chart.options.scales.y.grid.color = c.grid;
+        chart.options.scales.y.ticks.color = c.tick;
+        chart.options.scales.x.ticks.color = c.tick;
+        chart.options.plugins.tooltip.backgroundColor = c.tipBg;
+        chart.options.plugins.tooltip.borderColor = c.tipBorder;
+        chart.options.plugins.tooltip.titleColor = c.tipTitle;
+        chart.options.plugins.tooltip.bodyColor = c.tipBody;
+        chart.data.datasets[0].pointBackgroundColor = c.point;
+        chart.data.datasets[0].pointBorderColor = c.pointBorder;
+        chart.update('none');
+        });
+        // ---------- تشغيل أعمدة "الأكتر مبيعًا" بحركة ----------
+        requestAnimationFrame(() => {
+        document.querySelectorAll('.qad-top-bar-fill').forEach(el => el.classList.add('qad-bar-animate'));
+        });
+    </script>
+}

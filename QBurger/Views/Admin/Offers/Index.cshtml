@@ -1,0 +1,150 @@
+﻿@using QBurger.Middleware
+@model List<OfferListItemViewModel>
+@using QBurger.ViewModels.Admin
+
+@{
+    Layout = "_AdminLayout";
+    ViewData["Title"] = "العروض";
+}
+
+<div class="qad-page">
+    <div class="qad-welcome">
+        <div>
+            <div class="qad-welcome-eyebrow">🔥 جدولة الخصومات</div>
+            <h2 class="qad-welcome-title">العروض</h2>
+            <p class="qad-welcome-sub">@Model.Count عرض — تقدر تحدد أيام وأوقات معينة لكل عرض</p>
+        </div>
+        <a asp-action="Create" class="btn btn-primary">+ عرض جديد</a>
+    </div>
+
+    @if (TempData["Success"] != null)
+    {
+        <div class="qad-toast qad-toast-success">✅ @TempData["Success"]</div>
+    }
+
+    <div class="qadm-filter-bar">
+        <input type="text" id="qadmFilter" class="qadm-filter-input" placeholder="دوّر على عرض باسم المنتج..." />
+        <span class="qadm-filter-count" id="qadmFilterCount"></span>
+    </div>
+
+    @if (!Model.Any())
+    {
+        <p class="text-muted text-center py-5">مفيش عروض لسه — دوس "عرض جديد" عشان تضيف أول عرض.</p>
+    }
+    else
+    {
+        <div class="qadm-grid">
+            @{
+                int i = 0;
+            }
+            @foreach (var o in Model)
+            {
+                i++;
+                <div class="qadm-card qado-card @(!o.IsActive ? "qadm-card-off" : "")" data-name="@o.ProductName.ToLower()" style="--d:@(i % 12)">
+
+                    <span class="qado-discount-badge">-@o.DiscountPercent%</span>
+
+                    <div class="qadm-card-media">
+                        @if (!string.IsNullOrEmpty(o.ProductImageUrl))
+                        {
+                            <img src="@o.ProductImageUrl" alt="@o.ProductName" loading="lazy" />
+                        }
+                        else
+                        {
+                            <div class="qadm-empty-img">🔥</div>
+                        }
+                    </div>
+
+                    <div class="qadm-card-top">
+                        <div class="qadm-card-name">@o.ProductName</div>
+                    </div>
+
+                    <div class="qadm-card-price">
+                        <span class="qadm-price-old">@o.OriginalPrice.ToString("0.00")</span>
+                        <span class="qadm-price-new qadm-price-offer">@o.DiscountedPrice.ToString("0.00") ج</span>
+                    </div>
+
+                    <div class="qado-schedule">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10" /><polyline points="12 6 12 12 16 14" /></svg>
+                        @if (!string.IsNullOrEmpty(o.RecurringDays))
+                        {
+                            <span>@o.RecurringDays</span>
+                            @if (o.RecurringStartTime.HasValue)
+                            {
+                                <span>· @o.RecurringStartTime.Value.ToString(@"hh\:mm")-@o.RecurringEndTime.Value.ToString(@"hh\:mm")</span>
+                            }
+                        }
+                        else
+                        {
+                            <span>كل يوم</span>
+                        }
+                    </div>
+
+                    <div class="qadm-card-status">
+                        @if (o.IsCurrentlyValid)
+                        {
+                            <span class="qad-badge qad-badge-success">شغال دلوقتي</span>
+                        }
+                        else if (o.IsActive)
+                        {
+                            <span class="qad-badge qad-badge-warn">مجدول/منتهي</span>
+                        }
+                        else
+                        {
+                            <span class="qad-badge qad-badge-muted">متوقف</span>
+                        }
+                    </div>
+
+                    <div class="qadm-card-actions">
+                        <a asp-action="Edit" asp-route-id="@o.Id" class="qadm-icon-btn" title="تعديل">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" /></svg>
+                        </a>
+                        <form asp-action="Toggle" asp-route-id="@o.Id" method="post" class="d-inline">
+                            @Html.AntiForgeryToken()
+                            <button type="submit" class="qadm-icon-btn @(o.IsActive ? "" : "qadm-icon-btn-on")" title="@(o.IsActive ? "إيقاف" : "تفعيل")">
+                                @if (o.IsActive)
+                                {
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24" /><line x1="1" y1="1" x2="23" y2="23" /></svg>
+                                }
+                                else
+                                {
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8Z" /><circle cx="12" cy="12" r="3" /></svg>
+                                }
+                            </button>
+                        </form>
+                        <form asp-action="Delete" asp-route-id="@o.Id" method="post" class="d-inline"
+                              data-confirm="حذف العرض ده؟">
+                            @Html.AntiForgeryToken()
+                            <button type="submit" class="qadm-icon-btn qadm-icon-btn-danger" title="حذف">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6" /><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" /></svg>
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            }
+        </div>
+
+        <p id="qadmNoResults" class="text-center text-muted py-5" style="display:none;">مفيش عروض مطابقة للبحث</p>
+    }
+</div>
+
+@section Scripts {
+    <script nonce="@Context.CspNonce()">
+        const filterInput = document.getElementById('qadmFilter');
+        const cards = document.querySelectorAll('.qadm-card');
+        const noResults = document.getElementById('qadmNoResults');
+        const countEl = document.getElementById('qadmFilterCount');
+
+        filterInput.addEventListener('input', () => {
+            const term = filterInput.value.trim().toLowerCase();
+            let visible = 0;
+            cards.forEach(c => {
+                const match = !term || c.dataset.name.includes(term);
+                c.style.display = match ? '' : 'none';
+                if (match) visible++;
+            });
+            countEl.textContent = term ? `${visible} نتيجة` : '';
+            noResults.style.display = (term && visible === 0) ? 'block' : 'none';
+        });
+    </script>
+}

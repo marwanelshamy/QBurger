@@ -1,0 +1,27 @@
+﻿@model ProductFormViewModel
+@using QBurger.ViewModels.Admin
+
+@{
+    Layout = "_AdminLayout";
+    ViewData["Title"] = "إضافة صنف";
+}
+
+<div class="qad-page">
+    <div class="qad-welcome">
+        <div>
+            <div class="qad-welcome-eyebrow">➕ صنف جديد</div>
+            <h2 class="qad-welcome-title">إضافة صنف</h2>
+        </div>
+    </div>
+
+    <div class="qad-card">
+        <form asp-action="Create" method="post" enctype="multipart/form-data">
+            @Html.AntiForgeryToken()
+            <partial name="~/Views/Admin/Menu/_ProductForm.cshtml" />
+            <div class="d-flex gap-2 mt-3">
+                <button type="submit" class="btn btn-primary">حفظ الصنف</button>
+                <a asp-action="Index" class="btn btn-outline-secondary">رجوع</a>
+            </div>
+        </form>
+    </div>
+</div>

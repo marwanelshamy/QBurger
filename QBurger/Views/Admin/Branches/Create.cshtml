@@ -1,0 +1,18 @@
+﻿@{
+    Layout = "_AdminLayout";
+}
+@model BranchFormViewModel
+@using QBurger.ViewModels.Admin
+
+@{
+    ViewData["Title"] = "Add Branch";
+}
+
+<h2>Add Branch</h2>
+
+<form asp-action="Create" method="post">
+    @Html.AntiForgeryToken()
+    <partial name="~/Views/Admin/Branches/_BranchForm.cshtml" />
+    <button type="submit" class="btn btn-primary">Create Branch</button>
+    <a asp-action="Index" class="btn btn-outline-secondary">Cancel</a>
+</form>

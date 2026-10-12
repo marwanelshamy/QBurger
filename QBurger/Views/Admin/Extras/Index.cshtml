@@ -1,0 +1,119 @@
+﻿@using QBurger.Middleware
+@model List<ExtraListItemViewModel>
+@using QBurger.ViewModels.Admin
+
+@{
+    Layout = "_AdminLayout";
+    ViewData["Title"] = "الإضافات";
+}
+
+<div class="qad-page">
+    <div class="qad-welcome">
+        <div>
+            <div class="qad-welcome-eyebrow">🧂 إدارة الإضافات</div>
+            <h2 class="qad-welcome-title">الإضافات</h2>
+            <p class="qad-welcome-sub">@Model.Count إضافة — صوصات وتوبينج ممكن تتضاف للمنتجات</p>
+        </div>
+        <a asp-action="Create" class="btn btn-primary">+ إضافة جديدة</a>
+    </div>
+
+    @if (TempData["Success"] != null)
+    {
+        <div class="qad-toast qad-toast-success">✅ @TempData["Success"]</div>
+    }
+    @if (TempData["Error"] != null)
+    {
+        <div class="qad-toast qad-toast-error">⚠️ @TempData["Error"]</div>
+    }
+
+    <div class="qadm-filter-bar">
+        <input type="text" id="qadmFilter" class="qadm-filter-input" placeholder="دوّر على إضافة بالاسم..." />
+        <span class="qadm-filter-count" id="qadmFilterCount"></span>
+    </div>
+
+    <div class="qadm-grid">
+        @{
+            int i = 0;
+        }
+        @foreach (var e in Model)
+        {
+            i++;
+            <div class="qadm-card @(!e.IsAvailable ? "qadm-card-off" : "")" data-name="@e.Name.ToLower()" style="--d:@(i % 12)">
+
+                <div class="qadm-card-media">
+                    @if (!string.IsNullOrEmpty(e.ImageUrl))
+                    {
+                        <img src="@e.ImageUrl" alt="@e.Name" loading="lazy" />
+                    }
+                    else
+                    {
+                        <div class="qadm-empty-img">🧂</div>
+                    }
+                </div>
+
+                <div class="qadm-card-top">
+                    <div class="qadm-card-name">@e.Name</div>
+                </div>
+
+                <div class="qadm-card-price">
+                    <span class="qadm-price-new">@e.Price.ToString("0.00") ج</span>
+                </div>
+
+                <div class="qadm-card-status">
+                    <span class="qad-badge @(e.IsAvailable ? "qad-badge-success" : "qad-badge-muted")">
+                        @(e.IsAvailable ? "متاحة" : "غير متاحة")
+                    </span>
+                </div>
+
+                <div class="qadm-card-actions">
+                    <a asp-action="Edit" asp-route-id="@e.Id" class="qadm-icon-btn" title="تعديل">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" /></svg>
+                    </a>
+                    <form asp-action="Toggle" asp-route-id="@e.Id" method="post" class="d-inline">
+                        @Html.AntiForgeryToken()
+                        <button type="submit" class="qadm-icon-btn @(e.IsAvailable ? "" : "qadm-icon-btn-on")" title="@(e.IsAvailable ? "تعطيل" : "تفعيل")">
+                            @if (e.IsAvailable)
+                            {
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24" /><line x1="1" y1="1" x2="23" y2="23" /></svg>
+                            }
+                            else
+                            {
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8Z" /><circle cx="12" cy="12" r="3" /></svg>
+                            }
+                        </button>
+                    </form>
+                    <form asp-action="Delete" asp-route-id="@e.Id" method="post" class="d-inline"
+                          data-confirm="حذف الإضافة دي نهائيًا؟">
+                        @Html.AntiForgeryToken()
+                        <button type="submit" class="qadm-icon-btn qadm-icon-btn-danger" title="حذف">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6" /><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" /></svg>
+                        </button>
+                    </form>
+                </div>
+            </div>
+        }
+    </div>
+
+    <p id="qadmNoResults" class="text-center text-muted py-5" style="display:none;">مفيش إضافات مطابقة للبحث</p>
+</div>
+
+@section Scripts {
+    <script nonce="@Context.CspNonce()">
+        const filterInput = document.getElementById('qadmFilter');
+        const cards = document.querySelectorAll('.qadm-card');
+        const noResults = document.getElementById('qadmNoResults');
+        const countEl = document.getElementById('qadmFilterCount');
+
+        filterInput.addEventListener('input', () => {
+            const term = filterInput.value.trim().toLowerCase();
+            let visible = 0;
+            cards.forEach(c => {
+                const match = !term || c.dataset.name.includes(term);
+                c.style.display = match ? '' : 'none';
+                if (match) visible++;
+            });
+            countEl.textContent = term ? `${visible} نتيجة` : '';
+            noResults.style.display = (term && visible === 0) ? 'block' : 'none';
+        });
+    </script>
+}

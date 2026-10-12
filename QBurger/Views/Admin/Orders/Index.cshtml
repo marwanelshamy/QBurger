@@ -1,0 +1,119 @@
+﻿@model List<OrderListItemViewModel>
+@using QBurger.ViewModels.Admin
+@using QBurger.Core.Enums
+
+@{
+    Layout = "_AdminLayout";
+    ViewData["Title"] = "الأوردرات";
+
+    var statusLabels = new Dictionary<OrderStatus, string>
+    {
+        { OrderStatus.Pending, "قيد الانتظار" },
+        { OrderStatus.Confirmed, "تم التأكيد" },
+        { OrderStatus.Preparing, "جاري التحضير" },
+        { OrderStatus.OutForDelivery, "خارج للتوصيل" },
+        { OrderStatus.ReadyForPickup, "جاهز للاستلام" },
+        { OrderStatus.Completed, "مكتمل" },
+        { OrderStatus.Cancelled, "ملغي" }
+    };
+
+    var paymentLabels = new Dictionary<PaymentStatus, string>
+    {
+        { PaymentStatus.Pending, "لم يُدفع" },
+        { PaymentStatus.Paid, "مدفوع" },
+        { PaymentStatus.Failed, "فشل الدفع" },
+        { PaymentStatus.Refunded, "مسترجع" }
+    };
+
+    var typeLabels = new Dictionary<FulfillmentType, string>
+    {
+        { FulfillmentType.Delivery, "توصيل" },
+        { FulfillmentType.Pickup, "استلام" }
+    };
+}
+
+<div class="qad-page">
+    <div class="qad-welcome">
+        <div>
+            <div class="qad-welcome-eyebrow">🧾 متابعة الطلبات</div>
+            <h2 class="qad-welcome-title">الأوردرات</h2>
+            <p class="qad-welcome-sub">@Model.Count أوردر — تابع الحالة وحدّثها لحظة بلحظة</p>
+        </div>
+    </div>
+
+    @if (TempData["Success"] != null)
+    {
+        <div class="qad-toast qad-toast-success">✅ @TempData["Success"]</div>
+    }
+
+    <div class="qao-filters">
+        <a asp-action="Index" class="qao-filter-pill @(ViewBag.SelectedStatus == null ? "active" : "")">الكل</a>
+        @foreach (var status in Enum.GetValues<OrderStatus>())
+        {
+            <a asp-action="Index" asp-route-status="@status"
+               class="qao-filter-pill @(ViewBag.SelectedStatus?.Equals(status) == true ? "active" : "")">
+                @statusLabels[status]
+            </a>
+        }
+    </div>
+
+    @if (!Model.Any())
+    {
+        <p class="text-muted text-center py-5">مفيش أوردرات بالحالة دي.</p>
+    }
+    else
+    {
+        <div class="qad-card qad-table-card">
+            <div class="table-responsive">
+                <table class="table align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th>رقم الأوردر</th>
+                            <th>العميل</th>
+                            <th>الفرع</th>
+                            <th>النوع</th>
+                            <th>الإجمالي</th>
+                            <th>الدفع</th>
+                            <th>الحالة</th>
+                            <th>الوقت</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @{
+                            int i = 0;
+                        }
+                        @foreach (var o in Model)
+                        {
+                            i++;
+                            <tr class="qad-row-in" style="--d:@(i % 10)">
+                                <td class="fw-semibold text-white">@o.OrderNumber</td>
+                                <td>@o.CustomerName</td>
+                                <td><span class="qad-chip">@o.BranchName</span></td>
+                                <td>@typeLabels[o.FulfillmentType]</td>
+                                <td class="fw-bold">@o.Total.ToString("0.00") ج</td>
+                                <td>
+                                    <span class="qad-badge @(o.PaymentStatus == PaymentStatus.Paid ? "qad-badge-success" : "qad-badge-warn")">
+                                        @paymentLabels[o.PaymentStatus]
+                                    </span>
+                                </td>
+                                <td>
+                                    <span class="qao-status qao-status-@o.Status.ToString().ToLower()">
+                                        @statusLabels[o.Status]
+                                    </span>
+                                </td>
+                                <td class="text-muted small" dir="ltr">@o.CreatedAt.ToLocalTime().ToString("g")</td>
+                                <td>
+                                    <a asp-action="Details" asp-route-id="@o.Id" class="qao-view-btn">
+                                        عرض
+                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6" /></svg>
+                                    </a>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    }
+</div>

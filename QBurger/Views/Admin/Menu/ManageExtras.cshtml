@@ -1,0 +1,42 @@
+﻿@model ManageProductExtrasViewModel
+@using QBurger.ViewModels.Admin
+
+@{
+    Layout = "_AdminLayout";
+    ViewData["Title"] = "إدارة الإضافات";
+}
+
+<div class="qad-page">
+    <div class="qad-welcome">
+        <div>
+            <div class="qad-welcome-eyebrow">🧂 الإضافات</div>
+            <h2 class="qad-welcome-title">@Model.ProductName</h2>
+            <p class="qad-welcome-sub">حدد الإضافات اللي العميل يقدر يضيفها للمنتج ده</p>
+        </div>
+    </div>
+
+    <div class="qad-card">
+        <form asp-action="ManageExtras" asp-route-id="@Model.ProductId" method="post">
+            @Html.AntiForgeryToken()
+
+            <div class="qad-extras-grid">
+                @foreach (var extra in Model.AllExtras)
+                {
+                    <label class="qad-extra-toggle">
+                        <input type="checkbox" name="selectedExtraIds" value="@extra.ExtraId" checked="@extra.IsLinked" />
+                        <span class="qad-extra-check">✓</span>
+                        <span class="qad-extra-info">
+                            <span class="qad-extra-name">@extra.Name</span>
+                            <span class="qad-extra-price">+@extra.Price.ToString("0.00") ج</span>
+                        </span>
+                    </label>
+                }
+            </div>
+
+            <div class="d-flex gap-2 mt-4">
+                <button type="submit" class="btn btn-primary">حفظ</button>
+                <a asp-action="Index" class="btn btn-outline-secondary">رجوع للمنيو</a>
+            </div>
+        </form>
+    </div>
+</div>

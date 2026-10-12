@@ -1,0 +1,60 @@
+﻿@{
+    Layout = "_AdminLayout";
+}
+
+@model BranchFormViewModel
+@using QBurger.ViewModels.Admin
+
+<div asp-validation-summary="All" class="text-danger"></div>
+
+<div class="mb-3">
+    <label asp-for="Name" class="form-label"></label>
+    <input asp-for="Name" class="form-control" />
+    <span asp-validation-for="Name" class="text-danger"></span>
+</div>
+
+<div class="mb-3">
+    <label asp-for="Address" class="form-label"></label>
+    <input asp-for="Address" class="form-control" />
+    <span asp-validation-for="Address" class="text-danger"></span>
+</div>
+
+<div class="row">
+    <div class="col-md-6 mb-3">
+        <label asp-for="PhoneNumber" class="form-label"></label>
+        <input asp-for="PhoneNumber" class="form-control" />
+    </div>
+    <div class="col-md-6 mb-3">
+        <label asp-for="WhatsAppNumber" class="form-label"></label>
+        <input asp-for="WhatsAppNumber" class="form-control" placeholder="+20 11 18309995" />
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-md-6 mb-3">
+        <label asp-for="Latitude" class="form-label"></label>
+        <input asp-for="Latitude" type="number" step="0.000001" class="form-control" />
+    </div>
+    <div class="col-md-6 mb-3">
+        <label asp-for="Longitude" class="form-label"></label>
+        <input asp-for="Longitude" type="number" step="0.000001" class="form-control" />
+    </div>
+</div>
+
+<div class="mb-3">
+    <label asp-for="OpeningHours" class="form-label"></label>
+    <input asp-for="OpeningHours" class="form-control" placeholder="e.g. 10:00 AM - 1:00 AM" />
+</div>
+
+<div class="form-check mb-2">
+    <input asp-for="IsActive" class="form-check-input" />
+    <label asp-for="IsActive" class="form-check-label"></label>
+</div>
+<div class="form-check mb-2">
+    <input asp-for="AcceptsDelivery" class="form-check-input" />
+    <label asp-for="AcceptsDelivery" class="form-check-label"></label>
+</div>
+<div class="form-check mb-3">
+    <input asp-for="AcceptsPickup" class="form-check-input" />
+    <label asp-for="AcceptsPickup" class="form-check-label"></label>
+</div>

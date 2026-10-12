@@ -1,0 +1,28 @@
+﻿@model PromoCodeFormViewModel
+@using QBurger.ViewModels.Admin
+
+@{
+    Layout = "_AdminLayout";
+    ViewData["Title"] = "تعديل كود";
+}
+
+<div class="qad-page">
+    <div class="qad-welcome">
+        <div>
+            <div class="qad-welcome-eyebrow">✏️ تعديل</div>
+            <h2 class="qad-welcome-title">@Model.Code</h2>
+        </div>
+    </div>
+
+    <div class="qad-card">
+        <form asp-action="Edit" asp-route-id="@Model.Id" method="post">
+            @Html.AntiForgeryToken()
+            <input type="hidden" asp-for="Id" />
+            <partial name="~/Views/Admin/PromoCodes/_PromoCodeForm.cshtml" />
+            <div class="d-flex gap-2 mt-3">
+                <button type="submit" class="btn btn-primary">حفظ التعديلات</button>
+                <a asp-action="Index" class="btn btn-outline-secondary">رجوع</a>
+            </div>
+        </form>
+    </div>
+</div>

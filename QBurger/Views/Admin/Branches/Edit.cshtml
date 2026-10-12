@@ -1,0 +1,19 @@
+﻿@{
+    Layout = "_AdminLayout";
+}
+@model BranchFormViewModel
+@using QBurger.ViewModels.Admin
+
+@{
+    ViewData["Title"] = "Edit Branch";
+}
+
+<h2>Edit Branch</h2>
+
+<form asp-action="Edit" asp-route-id="@Model.Id" method="post">
+    @Html.AntiForgeryToken()
+    <input type="hidden" asp-for="Id" />
+    <partial name="~/Views/Admin/Branches/_BranchForm.cshtml" />
+    <button type="submit" class="btn btn-primary">Save Changes</button>
+    <a asp-action="Index" class="btn btn-outline-secondary">Cancel</a>
+</form>

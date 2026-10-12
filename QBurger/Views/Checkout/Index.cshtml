@@ -1,0 +1,308 @@
+﻿@using QBurger.Middleware
+@model CheckoutViewModel
+@using QBurger.ViewModels.Checkout
+@using QBurger.Core.Enums
+
+@{
+    ViewData["Title"] = "إتمام الطلب";
+}
+
+<h2 class="qb-section-title mb-4">إتمام الطلب</h2>
+
+<div class="row">
+    <div class="col-md-7">
+        <form asp-action="PlaceOrder" method="post">
+            @Html.AntiForgeryToken()
+
+            @* Surfaces model-level rejections from PlaceOrder (unavailable branch,
+               promo code just used up) — without this the form silently re-renders. *@
+            <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
+
+            <div class="mb-3">
+                <label asp-for="GuestName" class="form-label">الاسم بالكامل</label>
+                <input asp-for="GuestName" class="form-control" />
+                <span asp-validation-for="GuestName" class="text-danger"></span>
+            </div>
+
+            <div class="mb-3">
+                <label asp-for="GuestPhone" class="form-label">رقم الموبايل</label>
+                <input asp-for="GuestPhone" class="form-control" placeholder="01xxxxxxxxx" />
+                <span asp-validation-for="GuestPhone" class="text-danger"></span>
+            </div>
+
+            <div class="mb-3">
+                <input type="hidden" asp-for="BranchId" id="qb-branch-hidden" />
+
+                <label class="form-label">حدد موقعك على الخريطة</label>
+                <p class="text-muted small mb-2">دبّس مكانك بالظبط، أو دوس "استخدم موقعي الحالي" عشان نحددهولك أوتوماتيك</p>
+
+                <div id="qb-map" class="qb-map-container"></div>
+
+                <div class="d-flex justify-content-between align-items-center mt-2">
+                    <button type="button" id="qb-use-my-location" class="btn btn-sm btn-outline-light">📍 استخدم موقعي الحالي</button>
+                    <span class="text-muted small">أو دبّس مباشرة على الخريطة</span>
+                </div>
+
+                <div id="qb-location-card" class="qb-location-card mt-3">
+                    <div id="qb-location-empty" class="qb-location-state">
+                        <div class="qb-location-branch-icon">🗺️</div>
+                        <p class="mb-0">دبّس موقعك فوق عشان نحدد أقرب فرع ليك</p>
+                    </div>
+
+                    <div id="qb-location-found" class="qb-location-state" style="display:none;">
+                        <div class="qb-location-branch-icon">✅</div>
+                        <div class="qb-location-branch-info">
+                            <div class="qb-location-branch-label">هنوصلك من</div>
+                            <div id="qb-location-branch-name" class="qb-location-branch-name"></div>
+                            <div id="qb-location-branch-distance" class="qb-location-branch-distance"></div>
+                        </div>
+                    </div>
+                </div>
+
+                @Html.ValidationMessage("BranchId", "", new { @class = "text-danger" })
+
+                <div style="display:none;">
+                    @foreach (var branch in Model.Branches)
+                    {
+                        <span class="qb-branch-data" data-id="@branch.Id" data-name="@branch.Name" data-address="@branch.Address" data-lat="@branch.Latitude" data-lng="@branch.Longitude"></span>
+                    }
+                </div>
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label d-block">نوع الطلب</label>
+                <div class="form-check form-check-inline">
+                    <input class="form-check-input" type="radio" asp-for="FulfillmentType" value="@FulfillmentType.Delivery" id="delivery" />
+                    <label class="form-check-label" for="delivery">توصيل</label>
+                </div>
+                <div class="form-check form-check-inline">
+                    <input class="form-check-input" type="radio" asp-for="FulfillmentType" value="@FulfillmentType.Pickup" id="pickup" />
+                    <label class="form-check-label" for="pickup">استلام من الفرع</label>
+                </div>
+                <span asp-validation-for="FulfillmentType" class="text-danger"></span>
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label d-block mb-2">طريقة الدفع</label>
+
+                <div class="qb-payment-options">
+                    <label class="qb-payment-option" for="cod">
+                        <input class="qb-payment-radio" type="radio" asp-for="PaymentMethod" value="@PaymentMethod.CashOnDelivery" id="cod" checked />
+                        <span class="qb-payment-icon">💵</span>
+                        <span class="qb-payment-label">الدفع عند الاستلام</span>
+                    </label>
+
+                    <label class="qb-payment-option" for="card">
+                        <input class="qb-payment-radio" type="radio" asp-for="PaymentMethod" value="@PaymentMethod.Card" id="card" />
+                        <span class="qb-payment-icon">💳</span>
+                        <span class="qb-payment-label">الدفع أونلاين</span>
+                    </label>
+                </div>
+
+                @* Card number / expiry / CVV must never be typed into our own DOM.
+                   Doing so drags this page into PCI-DSS scope and makes any script on
+                   it (CDN, extension, injected) able to read a live card. The provider
+                   choice is collected here; the card data itself is entered on the
+                   provider's own hosted page after the order is created. *@
+                <div id="qb-online-payment-panel" class="qb-online-payment-panel" style="display:none;">
+                    <p class="qb-payment-subtitle">اختار وسيلة الدفع</p>
+
+                    <div class="qb-provider-options">
+                        <label class="qb-provider-option" for="provider-visa">
+                            <input type="radio" name="paymentProvider" id="provider-visa" value="Card" checked />
+                            <div class="qb-provider-logo qb-provider-visa">VISA</div>
+                            <span>فيزا / ماستركارد</span>
+                        </label>
+
+                        <label class="qb-provider-option" for="provider-fawry">
+                            <input type="radio" name="paymentProvider" id="provider-fawry" value="Fawry" />
+                            <div class="qb-provider-logo qb-provider-fawry">فوري</div>
+                            <span>فوري</span>
+                        </label>
+                    </div>
+
+                    <div id="qb-visa-form" class="qb-card-form">
+                        <p class="qb-payment-note mb-0">
+                            🔒 بعد تأكيد الطلب هيتم توجيهك لصفحة الدفع الآمنة الخاصة بالبنك — إحنا مش بنستلم أو بنخزّن بيانات الكارت عندنا.
+                        </p>
+                    </div>
+
+                    <div id="qb-fawry-form" class="qb-card-form" style="display:none;">
+                        <p class="qb-payment-note mb-0">
+                            📱 بعد تأكيد الطلب، هتوصلك رسالة بكود دفع — تقدر تدفعه من أي منفذ فوري أو ماكينة ATM خلال 24 ساعة.
+                        </p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="mb-3">
+                <label asp-for="PromoCode" class="form-label">كود الخصم (اختياري)</label>
+                <input asp-for="PromoCode" class="form-control" placeholder="مثال: WELCOME10" />
+            </div>
+
+            <div class="mb-3">
+                <label asp-for="SpecialInstructions" class="form-label">ملاحظات خاصة (اختياري)</label>
+                <textarea asp-for="SpecialInstructions" class="form-control" rows="2"></textarea>
+            </div>
+
+            <button type="submit" class="btn btn-primary btn-lg w-100">تأكيد الطلب</button>
+        </form>
+    </div>
+
+    <div class="col-md-5">
+        <div class="qac-summary-card">
+            <h5>ملخص الطلب</h5>
+            @foreach (var item in Model.Cart.Items)
+            {
+                <div class="qac-summary-row">
+                    <span>@item.Quantity × @item.Name</span>
+                    <span>@item.LineTotal.ToString("0.00") جنيه</span>
+                </div>
+            }
+            <div class="qac-summary-row qac-summary-total">
+                <span>الإجمالي</span>
+                <span>@Model.Cart.Subtotal.ToString("0.00") جنيه</span>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+
+    @* Pinned to an exact version with an integrity hash. The previous unversioned
+       "npm/leaflet" URL resolved to whatever jsDelivr served at request time, so a
+       compromised release would have executed on the checkout page. *@
+    <link rel="stylesheet"
+          href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css"
+          integrity="sha384-sHL9NAb7lN7rfvG5lfHpm643Xkcjzp4jFvuavGOndn6pjVqS6ny56CAt3nsEVT4H"
+          crossorigin="anonymous" />
+    <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"
+            integrity="sha384-cxOPjt7s7Iz04uaHJceBmS+qpjv2JkIHNVcuOrM+YHwZOmJGBXI00mdUXEq65HTH"
+            crossorigin="anonymous"></script>
+    <script nonce="@Context.CspNonce()">
+        function distanceKm(lat1, lng1, lat2, lng2) {
+        const R = 6371;
+        const dLat = (lat2 - lat1) * Math.PI / 180;
+        const dLng = (lng2 - lng1) * Math.PI / 180;
+        const a = Math.sin(dLat / 2) ** 2 +
+        Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+        Math.sin(dLng / 2) ** 2;
+        return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+        }
+
+        function findNearestBranch(userLat, userLng) {
+        const branchEls = document.querySelectorAll('.qb-branch-data');
+        let nearest = null;
+        let nearestDistance = Infinity;
+
+        branchEls.forEach(el => {
+        const lat = parseFloat(el.dataset.lat);
+        const lng = parseFloat(el.dataset.lng);
+        if (isNaN(lat) || isNaN(lng)) return;
+
+        const dist = distanceKm(userLat, userLng, lat, lng);
+        if (dist < nearestDistance) {
+        nearestDistance = dist;
+        nearest = { id: el.dataset.id, name: el.dataset.name, distance: dist };
+        }
+        });
+
+        return nearest;
+        }
+
+        function updateNearestBranchUI(lat, lng) {
+        const nearest = findNearestBranch(lat, lng);
+        if (nearest) {
+        document.getElementById('qb-branch-hidden').value = nearest.id;
+        document.getElementById('qb-location-branch-name').textContent = nearest.name;
+        document.getElementById('qb-location-branch-distance').textContent =
+        `على بعد ${nearest.distance.toFixed(1)} كم منك`;
+        document.getElementById('qb-location-empty').style.display = 'none';
+        document.getElementById('qb-location-found').style.display = 'flex';
+        }
+        }
+
+        const defaultCenter = [30.0444, 31.2357];
+
+        const map = L.map('qb-map').setView(defaultCenter, 11);
+
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '&copy; OpenStreetMap contributors',
+        maxZoom: 19
+        }).addTo(map);
+
+        let marker = null;
+
+        function placeMarker(lat, lng) {
+        if (marker) {
+        marker.setLatLng([lat, lng]);
+        } else {
+        marker = L.marker([lat, lng], { draggable: true }).addTo(map);
+        marker.on('dragend', () => {
+        const pos = marker.getLatLng();
+        updateNearestBranchUI(pos.lat, pos.lng);
+        });
+        }
+        updateNearestBranchUI(lat, lng);
+        }
+
+        map.on('click', (e) => {
+        map.setView(e.latlng, map.getZoom());
+        placeMarker(e.latlng.lat, e.latlng.lng);
+        });
+
+        document.getElementById('qb-use-my-location').addEventListener('click', () => {
+        if (!navigator.geolocation) {
+        alert('المتصفح مش بيدعم تحديد الموقع - دبّس مكانك يدويًا على الخريطة');
+        return;
+        }
+        navigator.geolocation.getCurrentPosition(
+        (position) => {
+        const { latitude, longitude } = position.coords;
+        map.setView([latitude, longitude], 15);
+        placeMarker(latitude, longitude);
+        },
+        () => {
+        alert('محتاجين إذن الموقع - أو دبّس مكانك يدويًا على الخريطة');
+        }
+        );
+        });
+
+        if (navigator.geolocation) {
+        navigator.geolocation.getCurrentPosition(
+        (position) => {
+        const { latitude, longitude } = position.coords;
+        map.setView([latitude, longitude], 14);
+        placeMarker(latitude, longitude);
+        },
+        () => { /* silently ignore */ }
+        );
+        // Toggle the online payment panel when payment method changes
+        const codRadio = document.getElementById('cod');
+        const cardRadio = document.getElementById('card');
+        const onlinePanel = document.getElementById('qb-online-payment-panel');
+
+        function togglePaymentPanel() {
+        onlinePanel.style.display = cardRadio.checked ? 'block' : 'none';
+        }
+
+        codRadio.addEventListener('change', togglePaymentPanel);
+        cardRadio.addEventListener('change', togglePaymentPanel);
+
+        // Toggle between Visa form and Fawry instructions
+        const visaProvider = document.getElementById('provider-visa');
+        const fawryProvider = document.getElementById('provider-fawry');
+        const visaForm = document.getElementById('qb-visa-form');
+        const fawryForm = document.getElementById('qb-fawry-form');
+
+        function toggleProviderForm() {
+        visaForm.style.display = visaProvider.checked ? 'block' : 'none';
+        fawryForm.style.display = fawryProvider.checked ? 'block' : 'none';
+        }
+
+        visaProvider.addEventListener('change', toggleProviderForm);
+        fawryProvider.addEventListener('change', toggleProviderForm);
+        }
+    </script>
+}

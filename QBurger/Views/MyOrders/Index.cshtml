@@ -1,0 +1,169 @@
+﻿@using QBurger.Middleware
+@model MyOrdersViewModel
+@using QBurger.ViewModels.Order
+
+@{
+    ViewData["Title"] = "طلباتي";
+
+    var statusLabels = new Dictionary<OrderStatus, string>
+    {
+        { OrderStatus.Pending, "قيد الانتظار" },
+        { OrderStatus.Confirmed, "تم التأكيد" },
+        { OrderStatus.Preparing, "جاري التحضير" },
+        { OrderStatus.OutForDelivery, "خارج للتوصيل" },
+        { OrderStatus.ReadyForPickup, "جاهز للاستلام" },
+        { OrderStatus.Completed, "مكتمل" },
+        { OrderStatus.Cancelled, "ملغي" }
+    };
+
+    var statusMessages = new Dictionary<OrderStatus, string>
+    {
+        { OrderStatus.Pending, "استلمنا طلبك وهنأكده حالًا" },
+        { OrderStatus.Confirmed, "تم تأكيد طلبك" },
+        { OrderStatus.Preparing, "شيفاتنا بيحضّروا طلبك 🔥" },
+        { OrderStatus.OutForDelivery, "طلبك في الطريق ليك 🛵" },
+        { OrderStatus.ReadyForPickup, "طلبك جاهز — تعالى استلمه" },
+        { OrderStatus.Completed, "تم التوصيل" },
+        { OrderStatus.Cancelled, "الطلب ده اتلغى" }
+    };
+
+    var typeLabels = new Dictionary<FulfillmentType, string>
+    {
+        { FulfillmentType.Delivery, "توصيل" },
+        { FulfillmentType.Pickup, "استلام من الفرع" }
+    };
+}
+
+<div class="qmo-page">
+
+    <div class="qad-welcome">
+        <div>
+            <div class="qad-welcome-eyebrow">🧾 سجل الطلبات</div>
+            <h2 class="qad-welcome-title">طلباتي</h2>
+            <p class="qad-welcome-sub">تابع طلباتك الجارية وراجع اللي فاتت</p>
+        </div>
+    </div>
+
+    @if (!Model.Active.Any() && !Model.Past.Any())
+    {
+        <div class="qac-empty">
+            <div class="qac-empty-icon">🍔</div>
+            <h4>مفيش طلبات لسه</h4>
+            <p class="text-muted">أول طلب ليك هيظهر هنا، وتقدر تتابعه من أي وقت.</p>
+            <a asp-controller="Menu" asp-action="Index" class="btn btn-primary btn-lg">تصفح المنيو</a>
+        </div>
+    }
+    else
+    {
+        <h5 class="qmo-section-title">
+            طلبات جارية
+            <span class="qmo-section-count">@Model.Active.Count</span>
+        </h5>
+
+        @if (!Model.Active.Any())
+        {
+            <p class="text-muted small">مفيش طلبات جارية دلوقتي.</p>
+        }
+
+        @foreach (var o in Model.Active)
+        {
+            var names = new[] { "استلام", "تأكيد", "تحضير", o.FulfillmentType == FulfillmentType.Pickup ? "جاهز" : "في الطريق", "وصل" };
+
+            <div class="qmo-active-card">
+                <div class="qmo-active-top">
+                    <div>
+                        <span class="qmo-order-num">#@o.OrderNumber</span>
+                        <h4 class="qmo-active-title">@statusMessages[o.Status]</h4>
+                    </div>
+                    <span class="qao-status qao-status-@o.Status.ToString().ToLower()">@statusLabels[o.Status]</span>
+                </div>
+
+                <div class="qmo-steps">
+                    @for (int s = 0; s < 5; s++)
+                    {
+                        var st = s < o.StepIndex ? "done" : (s == o.StepIndex ? "current" : "");
+                        <span class="qmo-step @st"></span>
+                    }
+                </div>
+                <div class="qmo-step-labels">
+                    @for (int s = 0; s < 5; s++)
+                    {
+                        var st = s < o.StepIndex ? "done" : (s == o.StepIndex ? "current" : "");
+                        <span class="@st">@names[s]</span>
+                    }
+                </div>
+
+                <div class="qmo-meta">
+                    <span>@o.BranchName</span>
+                    <span>@typeLabels[o.FulfillmentType]</span>
+                    <span>@o.CreatedAt.ToLocalTime().ToString("dd MMM yyyy - HH:mm")</span>
+                </div>
+
+                <div class="qmo-chips">
+                    @foreach (var n in o.ItemNames.Take(4))
+                    {
+                        <span class="qmo-chip">@n</span>
+                    }
+                    @if (o.ItemNames.Count > 4)
+                    {
+                        <span class="qmo-chip qmo-chip-more">+@(o.ItemNames.Count - 4)</span>
+                    }
+                </div>
+
+                <div class="qmo-active-actions">
+                    <span class="qmo-total">@o.Total.ToString("0.00") جنيه</span>
+                    <a href="/Checkout/Track/@o.OrderNumber" class="btn btn-primary">تتبع الطلب 🛵</a>
+                </div>
+            </div>
+        }
+
+        @if (Model.Past.Any())
+        {
+            <h5 class="qmo-section-title">
+                الطلبات السابقة
+                <span class="qmo-section-count">@Model.Past.Count</span>
+            </h5>
+
+            @foreach (var o in Model.Past)
+            {
+                <div class="qmo-past-card">
+                    <div class="qmo-past-main">
+                        <div class="qmo-past-head">
+                            <span class="qmo-order-num">#@o.OrderNumber</span>
+                            <span class="qao-status qao-status-@o.Status.ToString().ToLower()">@statusLabels[o.Status]</span>
+                        </div>
+                        <div class="qmo-past-meta">
+                            @o.CreatedAt.ToLocalTime().ToString("dd MMM yyyy - HH:mm") · @o.BranchName · @typeLabels[o.FulfillmentType]
+                        </div>
+                        <div class="qmo-chips">
+                            @foreach (var n in o.ItemNames.Take(4))
+                            {
+                                <span class="qmo-chip">@n</span>
+                            }
+                            @if (o.ItemNames.Count > 4)
+                            {
+                                <span class="qmo-chip qmo-chip-more">+@(o.ItemNames.Count - 4)</span>
+                            }
+                        </div>
+                    </div>
+                    <div class="qmo-past-side">
+                        <div class="qmo-past-total">@o.Total.ToString("0.00") ج</div>
+                        <a href="/Checkout/Track/@o.OrderNumber" class="qao-view-btn">
+                            التفاصيل
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6" /></svg>
+                        </a>
+                    </div>
+                </div>
+            }
+        }
+    }
+</div>
+
+@section Scripts {
+    @if (Model.Active.Any())
+    {
+        <script nonce="@Context.CspNonce()">
+            setTimeout(() => location.reload(), 30000);
+        </script>
+    }
+}

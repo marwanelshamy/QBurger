@@ -1,0 +1,27 @@
+﻿@model OfferFormViewModel
+@using QBurger.ViewModels.Admin
+
+@{
+    Layout = "_AdminLayout";
+    ViewData["Title"] = "عرض جديد";
+}
+
+<div class="qad-page">
+    <div class="qad-welcome">
+        <div>
+            <div class="qad-welcome-eyebrow">➕ جديد</div>
+            <h2 class="qad-welcome-title">عرض جديد</h2>
+        </div>
+    </div>
+
+    <div class="qad-card">
+        <form asp-action="Create" method="post">
+            @Html.AntiForgeryToken()
+            <partial name="~/Views/Admin/Offers/_OfferForm.cshtml" />
+            <div class="d-flex gap-2 mt-3">
+                <button type="submit" class="btn btn-primary">إنشاء العرض</button>
+                <a asp-action="Index" class="btn btn-outline-secondary">رجوع</a>
+            </div>
+        </form>
+    </div>
+</div>

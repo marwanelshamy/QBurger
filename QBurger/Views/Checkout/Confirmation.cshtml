@@ -1,0 +1,22 @@
+﻿@model OrderConfirmationViewModel
+@using QBurger.ViewModels.Order
+
+@{
+    ViewData["Title"] = "تم تأكيد الطلب";
+}
+
+<div class="text-center py-5">
+    <div style="font-size:3.5rem;">✅</div>
+    <h2 class="text-success mt-2">تم تأكيد طلبك!</h2>
+    <p class="lead">شكرًا ليك — طلبك وصلنا وجاري تجهيزه.</p>
+
+    <div class="card mx-auto" style="max-width: 400px;">
+        <div class="card-body">
+            <p><strong>رقم الطلب:</strong> @Model.OrderNumber</p>
+            <p><strong>الإجمالي:</strong> @Model.Total.ToString("0.00") جنيه</p>
+            <p><strong>الحالة:</strong> @Model.StatusDisplay</p>
+        </div>
+    </div>
+    <a href="/Checkout/Track/@Model.OrderNumber" class="btn btn-outline-light mt-4 me-2">تتبع طلبك 🛵</a>
+    <a asp-controller="Home" asp-action="Index" class="btn btn-primary mt-4">رجوع للرئيسية</a>
+</div>

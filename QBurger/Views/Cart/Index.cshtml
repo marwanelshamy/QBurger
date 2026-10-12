@@ -1,0 +1,138 @@
+﻿@using QBurger.Middleware
+@using QBurger.QBurger.Core.DTOs
+@model CartDto
+
+@{
+    Layout = "_Layout";
+    ViewData["Title"] = "سلة الطلبات";
+}
+
+<div class="qac-page">
+    <div class="qad-welcome">
+        <div>
+            <div class="qad-welcome-eyebrow">🛒 سلة الطلبات</div>
+            <h2 class="qad-welcome-title">سلة طلباتك</h2>
+            @if (Model.Items.Any())
+            {
+                <p class="qad-welcome-sub">@Model.TotalItemCount صنف في السلة</p>
+            }
+        </div>
+    </div>
+
+    @if (TempData["Success"] != null)
+    {
+        <div class="qad-toast qad-toast-success">✅ تم إضافة الصنف للسلة</div>
+    }
+    @if (TempData["Error"] != null)
+    {
+        <div class="qad-toast qad-toast-error">⚠️ @TempData["Error"]</div>
+    }
+
+    @if (Model.Items.Count == 0)
+    {
+        <div class="qac-empty">
+            <div class="qac-empty-icon">🛒</div>
+            <h4>السلة فاضية دلوقتي</h4>
+            <p class="text-muted">هات لنفسك حاجة لذيذة من المنيو</p>
+            <a asp-controller="Menu" asp-action="Index" class="btn btn-primary btn-lg">تصفح المنيو</a>
+        </div>
+    }
+    else
+    {
+        <div class="qac-layout">
+            <div class="qac-items">
+                @for (int i = 0; i < Model.Items.Count; i++)
+                {
+                    var item = Model.Items[i];
+                    <div class="qac-item" style="--d:@i">
+                        <div class="qac-item-media">
+                            @if (!string.IsNullOrEmpty(item.ImageUrl))
+                            {
+                                <img src="@item.ImageUrl" alt="@item.Name" />
+                            }
+                            else
+                            {
+                                <div class="qac-item-media-empty">🍔</div>
+                            }
+                        </div>
+
+                        <div class="qac-item-info">
+                            <div class="qac-item-name">@item.Name</div>
+
+                            @if (item.Extras.Any())
+                            {
+                                <div class="qac-item-extras">
+                                    @foreach (var extra in item.Extras)
+                                    {
+                                        <span class="qac-extra-tag">@extra.Name</span>
+                                    }
+                                </div>
+                            }
+
+                            @if (!string.IsNullOrEmpty(item.SpecialInstructions))
+                            {
+                                <div class="qac-item-note">📝 @item.SpecialInstructions</div>
+                            }
+
+                            <div class="qac-item-price">@item.LineTotal.ToString("0.00") جنيه</div>
+                        </div>
+
+                        <div class="qac-item-controls">
+                            <form asp-action="UpdateQuantity" method="post" class="qac-qty-form">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="index" value="@i" />
+                                <button type="button" class="qac-qty-btn qac-qty-minus" data-step="-1">−</button>
+                                <input type="number" name="quantity" value="@item.Quantity" min="1" class="qac-qty-input" />
+                                <button type="button" class="qac-qty-btn qac-qty-plus" data-step="1">+</button>
+                            </form>
+
+                            <form asp-action="Remove" method="post">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="index" value="@i" />
+                                <button type="submit" class="qac-remove-btn" title="حذف">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6" /><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" /></svg>
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+                }
+
+                <form asp-action="Clear" method="post" class="mt-2">
+                    @Html.AntiForgeryToken()
+                    <button type="submit" class="btn btn-outline-secondary btn-sm">إفراغ السلة</button>
+                </form>
+            </div>
+
+            <div class="qac-summary">
+                <div class="qac-summary-card">
+                    <h5>ملخص الطلب</h5>
+                    <div class="qac-summary-row">
+                        <span>عدد الأصناف</span>
+                        <span>@Model.TotalItemCount</span>
+                    </div>
+                    <div class="qac-summary-row qac-summary-total">
+                        <span>الإجمالي</span>
+                        <span>@Model.Subtotal.ToString("0.00") جنيه</span>
+                    </div>
+                    <a asp-controller="Checkout" asp-action="Index" class="btn btn-primary btn-lg w-100 mt-3">إتمام الطلب</a>
+                    <a asp-controller="Menu" asp-action="Index" class="btn btn-outline-secondary w-100 mt-2">أضف المزيد</a>
+                </div>
+            </div>
+        </div>
+    }
+</div>
+
+@section Scripts {
+    <script nonce="@Context.CspNonce()">
+        document.querySelectorAll('.qac-qty-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const form = btn.closest('.qac-qty-form');
+                const input = form.querySelector('.qac-qty-input');
+                const step = parseInt(btn.dataset.step);
+                const newVal = Math.max(1, parseInt(input.value) + step);
+                input.value = newVal;
+                form.submit();
+            });
+        });
+    </script>
+}

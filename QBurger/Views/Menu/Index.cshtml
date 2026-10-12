@@ -1,0 +1,205 @@
+﻿@using QBurger.Middleware
+@model MenuViewModel
+@using QBurger.ViewModels.Menu
+
+@{
+    ViewData["Title"] = "المنيو";
+}
+
+<div class="qbm-page">
+
+    <!-- ===== Header + Search ===== -->
+    <div class="qbm-header">
+        <div>
+            <h2 class="qb-section-title mb-1">المنيو الكامل</h2>
+            <p class="qb-section-subtitle mb-0">كل الأصناف طازة ومحضّرة لحظة الطلب</p>
+        </div>
+
+        <div class="qbm-search">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7" /><line x1="21" y1="21" x2="16.65" y2="16.65" /></svg>
+            <input type="text" id="qbmSearch" placeholder="دوّر على أي صنف..." autocomplete="off" />
+            <span id="qbmSearchCount" class="qbm-search-count"></span>
+        </div>
+    </div>
+
+    @if (!Model.Categories.Any())
+    {
+        <p class="text-muted">مفيش منيو متاح دلوقتي — تابعونا قريب.</p>
+    }
+    else
+    {
+        <div class="qbm-layout">
+
+            <!-- ===== Sidebar (sticky, scroll-spy) ===== -->
+            <aside class="qbm-sidebar">
+                <nav class="qbm-sidebar-nav" id="qbmNav">
+                    @foreach (var category in Model.Categories)
+                    {
+                        <a href="#cat-@category.Id" class="qbm-nav-link" data-target="cat-@category.Id">
+                            <span class="qbm-nav-dot"></span>
+                            <span>@category.Name</span>
+                            <span class="qbm-nav-count">@category.Products.Count</span>
+                        </a>
+                    }
+                </nav>
+            </aside>
+
+            <!-- ===== Sections ===== -->
+            <div class="qbm-sections">
+                @{
+                    int globalIndex = 0;
+                }
+                @foreach (var category in Model.Categories)
+                {
+                    <section id="cat-@category.Id" class="qbm-section" data-section>
+                        <h3 class="qbm-section-title">@category.Name</h3>
+
+                        <div class="qbm-grid">
+                            @foreach (var product in category.Products)
+                            {
+                                globalIndex++;
+                                <div class="qbm-card-outer" data-search-item data-name="@product.Name.ToLower()" style="--i:@(globalIndex % 8)">
+                                    <div class="qbm-card" data-tilt>
+                                        <div class="qbm-card-media">
+                                            @if (product.HasDiscount)
+                                            {
+                                                <span class="qbm-badge-offer">عرض</span>
+                                            }
+                                            @if (!string.IsNullOrEmpty(product.ImageUrl))
+                                            {
+                                                <img src="@product.ImageUrl" alt="@product.Name" loading="lazy" />
+                                            }
+                                            else
+                                            {
+                                                <div class="qbm-empty-img">🍔</div>
+                                            }
+                                            <div class="qbm-media-glow"></div>
+                                        </div>
+
+                                        <div class="qbm-card-body">
+                                            <h5 class="qbm-card-title">
+                                                <a asp-action="Details" asp-route-id="@product.Id" asp-route-branchId="@Model.BranchId">@product.Name</a>
+                                            </h5>
+                                            @if (!string.IsNullOrEmpty(product.Description))
+                                            {
+                                                <p class="qbm-card-desc">@product.Description</p>
+                                            }
+
+                                            <div class="qbm-card-footer">
+                                                <div class="qbm-price">
+                                                    @if (product.HasDiscount)
+                                                    {
+                                                        <span class="qbm-price-old">@product.OriginalPrice.ToString("0.00") ج</span>
+                                                        <span class="qbm-price-new">@product.EffectivePrice.ToString("0.00") ج</span>
+                                                    }
+                                                    else
+                                                    {
+                                                        <span class="qbm-price-new">@product.EffectivePrice.ToString("0.00") ج</span>
+                                                    }
+                                                </div>
+
+                                                <form asp-controller="Cart" asp-action="Add" method="post" class="qbm-add-form">
+                                                    @Html.AntiForgeryToken()
+                                                    <input type="hidden" name="productId" value="@product.Id" />
+                                                    <input type="hidden" name="branchId" value="@Model.BranchId" />
+                                                    <input type="hidden" name="quantity" value="1" />
+                                                    <button type="submit" class="qbm-add-btn" aria-label="أضف للسلة">
+                                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" /></svg>
+                                                    </button>
+                                                </form>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            }
+                        </div>
+                    </section>
+                }
+            </div>
+        </div>
+
+        <p id="qbmNoResults" class="text-center text-muted py-5" style="display:none;">مفيش نتايج مطابقة للبحث 🔍</p>
+    }
+</div>
+
+@section Scripts {
+    <script nonce="@Context.CspNonce()">
+        // ---------- Scroll-Spy: يضيء القسم النشط في الـ sidebar ----------
+        const navLinks = document.querySelectorAll('.qbm-nav-link');
+        const sections = document.querySelectorAll('[data-section]');
+
+        const spy = new IntersectionObserver((entries) => {
+            entries.forEach(entry => {
+                const link = document.querySelector(`.qbm-nav-link[data-target="${entry.target.id}"]`);
+                if (!link) return;
+                if (entry.isIntersecting) {
+                    navLinks.forEach(l => l.classList.remove('active'));
+                    link.classList.add('active');
+                }
+            });
+        }, { rootMargin: '-15% 0px -70% 0px', threshold: 0 });
+
+        sections.forEach(s => spy.observe(s));
+
+        // ---------- Reveal cards on scroll (staggered flip-in) ----------
+        const reveal = new IntersectionObserver((entries) => {
+            entries.forEach(entry => {
+                if (entry.isIntersecting) {
+                    entry.target.classList.add('qbm-in-view');
+                    reveal.unobserve(entry.target);
+                }
+            });
+        }, { threshold: 0.15 });
+
+        document.querySelectorAll('.qbm-card-outer').forEach(el => reveal.observe(el));
+
+        // ---------- Live search filter ----------
+        const searchInput = document.getElementById('qbmSearch');
+        const searchCount = document.getElementById('qbmSearchCount');
+        const noResults = document.getElementById('qbmNoResults');
+        const allItems = document.querySelectorAll('[data-search-item]');
+        const allSections = document.querySelectorAll('.qbm-section');
+
+        searchInput.addEventListener('input', () => {
+            const term = searchInput.value.trim().toLowerCase();
+            let visibleCount = 0;
+
+            allItems.forEach(item => {
+                const matches = !term || item.dataset.name.includes(term);
+                item.classList.toggle('qbm-hidden', !matches);
+                if (matches) visibleCount++;
+            });
+
+            allSections.forEach(section => {
+                const hasVisible = section.querySelectorAll('[data-search-item]:not(.qbm-hidden)').length > 0;
+                section.style.display = hasVisible ? '' : 'none';
+            });
+
+            searchCount.textContent = term ? `${visibleCount} نتيجة` : '';
+            noResults.style.display = (term && visibleCount === 0) ? 'block' : 'none';
+        });
+
+        // ---------- Magnetic tilt on hover (desktop only) ----------
+        if (window.matchMedia('(hover: hover)').matches) {
+            document.querySelectorAll('[data-tilt]').forEach(card => {
+                card.addEventListener('mousemove', (e) => {
+                    const r = card.getBoundingClientRect();
+                    const px = (e.clientX - r.left) / r.width - 0.5;
+                    const py = (e.clientY - r.top) / r.height - 0.5;
+                    card.style.transform = `perspective(700px) rotateY(${px * 8}deg) rotateX(${-py * 8}deg) translateY(-4px)`;
+                });
+                card.addEventListener('mouseleave', () => {
+                    card.style.transform = '';
+                });
+            });
+        }
+
+        // ---------- Smooth click on sidebar links (offset for sticky header) ----------
+        navLinks.forEach(link => {
+            link.addEventListener('click', (e) => {
+                e.preventDefault();
+                document.getElementById(link.dataset.target).scrollIntoView({ behavior: 'smooth' });
+            });
+        });
+    </script>
+}

@@ -1,0 +1,171 @@
+﻿@using QBurger.Middleware
+@model OrderTrackViewModel
+@using QBurger.ViewModels.Order
+@using QBurger.Core.Enums
+
+@{
+    ViewData["Title"] = $"تتبع الطلب {Model.OrderNumber}";
+
+    var stageLabels = new[] { "استلام الطلب", "تأكيد الطلب", "جاري التحضير", Model.FulfillmentType == FulfillmentType.Delivery ? "في الطريق ليك" : "جاهز للاستلام", "تم التوصيل" };
+    var stageIcons = new[] { "📝", "✅", "👨‍🍳", Model.FulfillmentType == FulfillmentType.Delivery ? "🛵" : "🏪", "🎉" };
+
+    var isCancelled = Model.Status == OrderStatus.Cancelled;
+    var progressPct = isCancelled ? 0 : (Model.StepIndex / 4.0 * 100);
+
+    var statusMessage = Model.Status switch
+    {
+        OrderStatus.Pending => "استلمنا طلبك، هنأكده في أقرب وقت",
+        OrderStatus.Confirmed => "تم تأكيد طلبك، هيبدأ التحضير حالًا",
+        OrderStatus.Preparing => "شيفاتنا بيحضّروا طلبك دلوقتي 🔥",
+        OrderStatus.OutForDelivery => "طلبك في الطريق ليك، كمّل شوية!",
+        OrderStatus.ReadyForPickup => "طلبك جاهز — تقدر تستلمه من الفرع",
+        OrderStatus.Completed => "وصل طلبك، بالهنا والشفا! 🎉",
+        OrderStatus.Cancelled => "للأسف الطلب ده اتلغى",
+        _ => ""
+    };
+}
+
+<div class="qtr-page">
+
+    <div class="qtr-header">
+        <span class="qtr-order-num">أوردر #@Model.OrderNumber</span>
+        <h2 class="qtr-status-msg @(isCancelled ? "qtr-cancelled-msg" : "")">@statusMessage</h2>
+        <p class="text-muted">@Model.BranchName · @Model.CreatedAt.ToLocalTime().ToString("dd MMM, HH:mm")</p>
+    </div>
+
+    @if (isCancelled)
+    {
+        <div class="qtr-cancelled-card">
+            <div class="qtr-cancelled-icon">😔</div>
+            <p>الأوردر ده اتلغى. لو حصل خطأ أو محتاج مساعدة، كلمنا على الواتساب.</p>
+            <a href="https://wa.me/201118309995" target="_blank" class="btn btn-primary">تواصل معانا</a>
+        </div>
+    }
+    else
+    {
+        <!-- ===== المسار المتعرّج + الدراجة المتحركة ===== -->
+        <div class="qtr-route-wrap">
+            <svg class="qtr-route-svg" viewBox="0 0 800 160" preserveAspectRatio="none">
+                <path id="qtrPathBg" d="M 20 80 C 150 20, 250 140, 400 80 S 650 20, 780 80" />
+                <path id="qtrPathFill" d="M 20 80 C 150 20, 250 140, 400 80 S 650 20, 780 80" />
+            </svg>
+
+            <div class="qtr-rider" id="qtrRider">@stageIcons[Model.StepIndex]</div>
+
+            <div class="qtr-stages">
+                @for (int i = 0; i < 5; i++)
+                {
+                    var state = i < Model.StepIndex ? "done" : (i == Model.StepIndex ? "current" : "upcoming");
+                    <div class="qtr-stage qtr-stage-@state">
+                        <div class="qtr-stage-dot">
+                            @if (state == "done")
+                            {
+                                <span>✓</span>
+                            }
+                            else
+                            {
+                                <span>@(i + 1)</span>
+                            }
+                        </div>
+                        <div class="qtr-stage-label">@stageLabels[i]</div>
+                    </div>
+                }
+            </div>
+        </div>
+
+        @if (Model.Status != OrderStatus.Completed)
+        {
+            <div class="qtr-eta">
+                <span class="qtr-eta-pulse"></span>
+                <span>بنحدّث الحالة تلقائيًا كل شوية</span>
+            </div>
+        }
+        else
+        {
+            <div class="qtr-confetti-msg">🎉 استمتع بوجبتك! 🎉</div>
+        }
+    }
+
+    <!-- ===== ملخص الطلب ===== -->
+    <div class="qtr-summary">
+        <h5>أصناف الطلب</h5>
+        <div class="qtr-items">
+            @foreach (var name in Model.ItemNames)
+            {
+                <span class="qtr-item-chip">@name</span>
+            }
+        </div>
+        <div class="qtr-total">الإجمالي: <strong>@Model.Total.ToString("0.00") جنيه</strong></div>
+    </div>
+
+    <a asp-controller="Menu" asp-action="Index" class="btn btn-outline-secondary mt-3">اطلب حاجة تانية</a>
+</div>
+
+@section Scripts {
+    <script nonce="@Context.CspNonce()">
+        const stepIndex = @Model.StepIndex;
+        const totalSteps = 4;
+        const pct = (stepIndex / totalSteps) * 100;
+
+        const path = document.getElementById('qtrPathFill');
+        const rider = document.getElementById('qtrRider');
+        const pathLength = path.getTotalLength();
+
+        // المسار يبدأ مخفي بالكامل (dash = طوله الكامل) وبيتكشف لحد نسبة التقدم
+        path.style.strokeDasharray = pathLength;
+        path.style.strokeDashoffset = pathLength;
+
+        requestAnimationFrame(() => {
+            path.style.transition = 'stroke-dashoffset 1.4s cubic-bezier(.2,.8,.2,1)';
+            path.style.strokeDashoffset = pathLength - (pathLength * pct / 100);
+        });
+
+        // نحرك الدراجة يدويًا على المسار بحساب نقطة فعلية عليه (أضمن من offset-path)
+        function moveRiderTo(percentage) {
+            const point = path.getPointAtLength(pathLength * percentage / 100);
+            rider.style.left = point.x + 'px';
+            rider.style.top = point.y + 'px';
+        }
+
+        const svgEl = document.querySelector('.qtr-route-svg');
+
+        // لازم نستنى الـ SVG ياخد حجمه الحقيقي في الصفحة الأول
+        function getScaleFactor() {
+            const rect = svgEl.getBoundingClientRect();
+            return { scaleX: rect.width / 800, scaleY: rect.height / 160 };
+        }
+
+        function moveRiderScaled(percentage) {
+            const point = path.getPointAtLength(pathLength * percentage / 100);
+            const { scaleX, scaleY } = getScaleFactor();
+            rider.style.left = (point.x * scaleX) + 'px';
+            rider.style.top = (point.y * scaleY) + 'px';
+        }
+
+        moveRiderScaled(0);
+
+        let currentPct = 0;
+        const animDuration = 1400;
+        const animStart = performance.now();
+
+        function animateRider(now) {
+            const t = Math.min((now - animStart) / animDuration, 1);
+            const eased = 1 - Math.pow(1 - t, 3);
+            currentPct = eased * pct;
+            moveRiderScaled(currentPct);
+            if (t < 1) requestAnimationFrame(animateRider);
+        }
+
+        requestAnimationFrame(animateRider);
+
+        window.addEventListener('resize', () => moveRiderScaled(pct));
+
+        // Auto-refresh كل 20 ثانية عشان يشوف تحديث الحالة (بدون SignalR، أبسط حل متاح دلوقتي)
+        @if (Model.Status != OrderStatus.Completed && Model.Status != OrderStatus.Cancelled)
+            {
+                <text>
+                    setTimeout(() => location.reload(), 20000);
+            </text>
+        }
+    </script>
+}

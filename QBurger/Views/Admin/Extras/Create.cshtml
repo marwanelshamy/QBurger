@@ -1,0 +1,27 @@
+﻿@model ExtraFormViewModel
+@using QBurger.ViewModels.Admin
+
+@{
+    Layout = "_AdminLayout";
+    ViewData["Title"] = "إضافة جديدة";
+}
+
+<div class="qad-page">
+    <div class="qad-welcome">
+        <div>
+            <div class="qad-welcome-eyebrow">➕ جديد</div>
+            <h2 class="qad-welcome-title">إضافة جديدة</h2>
+        </div>
+    </div>
+
+    <div class="qad-card">
+        <form asp-action="Create" method="post" enctype="multipart/form-data">
+            @Html.AntiForgeryToken()
+            <partial name="~/Views/Admin/Extras/_ExtraForm.cshtml" />
+            <div class="d-flex gap-2 mt-3">
+                <button type="submit" class="btn btn-primary">حفظ</button>
+                <a asp-action="Index" class="btn btn-outline-secondary">رجوع</a>
+            </div>
+        </form>
+    </div>
+</div>
