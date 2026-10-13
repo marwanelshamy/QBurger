@@ -3796,6 +3796,11 @@ html {
         width: 100%;
         height: 100px;
         overflow: visible;
+        /* The path is authored left-to-right, but the page is RTL and .qtr-stages
+           (a flex row) lays stage 1 out on the right. Mirroring the SVG makes the
+           progress line fill from the right so it tracks the stage dots.
+           Track.cshtml mirrors the rider's x coordinate to match. */
+        transform: scaleX(-1);
     }
 
     #qtrPathBg {

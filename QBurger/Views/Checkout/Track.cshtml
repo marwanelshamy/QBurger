@@ -120,25 +120,25 @@
             path.style.strokeDashoffset = pathLength - (pathLength * pct / 100);
         });
 
-        // نحرك الدراجة يدويًا على المسار بحساب نقطة فعلية عليه (أضمن من offset-path)
-        function moveRiderTo(percentage) {
-            const point = path.getPointAtLength(pathLength * percentage / 100);
-            rider.style.left = point.x + 'px';
-            rider.style.top = point.y + 'px';
-        }
+        // عرض الـ viewBox — محتاجينه عشان نعكس الإحداثي الأفقي في الاتجاه من اليمين لليسار
+        const VIEWBOX_WIDTH = 800;
 
         const svgEl = document.querySelector('.qtr-route-svg');
 
         // لازم نستنى الـ SVG ياخد حجمه الحقيقي في الصفحة الأول
         function getScaleFactor() {
             const rect = svgEl.getBoundingClientRect();
-            return { scaleX: rect.width / 800, scaleY: rect.height / 160 };
+            return { scaleX: rect.width / VIEWBOX_WIDTH, scaleY: rect.height / 160 };
         }
 
+        // الصفحة RTL، فنقط المراحل بتترتب من اليمين للشمال (المرحلة الأولى على اليمين)،
+        // لكن مسار الـ SVG مرسوم من الشمال لليمين. بنعكس الإحداثي الأفقي هنا عشان
+        // الدراجة تمشي فوق النقطة الصح بدل ما تبقى في الناحية المعاكسة.
+        // الـ SVG نفسه بيتعكس بـ scaleX(-1) في الـ CSS.
         function moveRiderScaled(percentage) {
             const point = path.getPointAtLength(pathLength * percentage / 100);
             const { scaleX, scaleY } = getScaleFactor();
-            rider.style.left = (point.x * scaleX) + 'px';
+            rider.style.left = ((VIEWBOX_WIDTH - point.x) * scaleX) + 'px';
             rider.style.top = (point.y * scaleY) + 'px';
         }
 
