@@ -29,7 +29,7 @@ namespace QBurger.ViewModels.Admin
         [Required]
         [DataType(DataType.Date)]
         [Display(Name = "Start Date")]
-        public DateTime StartDate { get; set; } = DateTime.Today;
+        public DateTime StartDate { get; set; } = DateTime.UtcNow.Date;
 
         [DataType(DataType.Date)]
         [Display(Name = "End Date (optional)")]

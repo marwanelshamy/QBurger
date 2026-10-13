@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc.Rendering;
 using QBurger.Core.Interfaces;
 using QBurger.Core.Models;
 using QBurger.Shared.Constants;
+using QBurger.Shared.Extensions;
 using QBurger.ViewModels.Admin;
 
 namespace QBurger.Controllers.Admin
@@ -76,8 +77,8 @@ namespace QBurger.Controllers.Admin
             {
                 ProductId = vm.ProductId,
                 DiscountedPrice = vm.DiscountedPrice,
-                StartDate = vm.StartDate,
-                EndDate = vm.EndDate,
+                StartDate = vm.StartDate.AsUtc(),
+                EndDate = vm.EndDate.AsUtc(),
                 RecurringDays = vm.RecurringDays.Any() ? string.Join(",", vm.RecurringDays) : null,
                 RecurringStartTime = vm.RecurringStartTime,
                 RecurringEndTime = vm.RecurringEndTime,
@@ -136,8 +137,8 @@ namespace QBurger.Controllers.Admin
 
             offer.ProductId = vm.ProductId;
             offer.DiscountedPrice = vm.DiscountedPrice;
-            offer.StartDate = vm.StartDate;
-            offer.EndDate = vm.EndDate;
+            offer.StartDate = vm.StartDate.AsUtc();
+            offer.EndDate = vm.EndDate.AsUtc();
             offer.RecurringDays = vm.RecurringDays.Any() ? string.Join(",", vm.RecurringDays) : null;
             offer.RecurringStartTime = vm.RecurringStartTime;
             offer.RecurringEndTime = vm.RecurringEndTime;

@@ -25,7 +25,15 @@ namespace QBurger.Infrastructure
                     "ConnectionStrings:DefaultConnection مش مضبوط. ضيفه في User Secrets (محليًا) أو Environment Variable (على السيرفر).");
 
             services.AddDbContext<ApplicationDbContext>(options =>
-                options.UseSqlServer(connectionString));
+                options.UseNpgsql(connectionString, npgsql =>
+                    // Neon's free tier suspends the compute after a few minutes idle and
+                    // Render's free web service sleeps too, so the first query after a
+                    // cold start can fail while the database wakes. Retry instead of
+                    // showing the customer an error page.
+                    npgsql.EnableRetryOnFailure(
+                        maxRetryCount: 5,
+                        maxRetryDelay: TimeSpan.FromSeconds(10),
+                        errorCodesToAdd: null)));
             services.AddIdentity<ApplicationUser, IdentityRole>(options =>
             {
                 options.Password.RequiredLength = 10;

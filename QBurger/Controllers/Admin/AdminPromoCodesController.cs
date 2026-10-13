@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using QBurger.Core.Interfaces;
 using QBurger.Core.Models;
 using QBurger.Shared.Constants;
+using QBurger.Shared.Extensions;
 using QBurger.ViewModels.Admin;
 
 namespace QBurger.Controllers.Admin
@@ -69,8 +70,8 @@ namespace QBurger.Controllers.Admin
                 Value = vm.Value,
                 MinOrderAmount = vm.MinOrderAmount,
                 MaxDiscountAmount = vm.MaxDiscountAmount,
-                StartDate = vm.StartDate,
-                EndDate = vm.EndDate,
+                StartDate = vm.StartDate.AsUtc(),
+                EndDate = vm.EndDate.AsUtc(),
                 UsageLimit = vm.UsageLimit,
                 IsActive = vm.IsActive
             };
@@ -131,8 +132,8 @@ namespace QBurger.Controllers.Admin
             promoCode.Value = vm.Value;
             promoCode.MinOrderAmount = vm.MinOrderAmount;
             promoCode.MaxDiscountAmount = vm.MaxDiscountAmount;
-            promoCode.StartDate = vm.StartDate;
-            promoCode.EndDate = vm.EndDate;
+            promoCode.StartDate = vm.StartDate.AsUtc();
+            promoCode.EndDate = vm.EndDate.AsUtc();
             promoCode.UsageLimit = vm.UsageLimit;
             promoCode.IsActive = vm.IsActive;
 

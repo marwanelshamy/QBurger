@@ -33,7 +33,7 @@ namespace QBurger.Infrastructure.Data
                         "ConnectionStrings:DefaultConnection not found. Add it to User Secrets or set it as an environment variable.");
 
                 var optionsBuilder = new DbContextOptionsBuilder<ApplicationDbContext>();
-                optionsBuilder.UseSqlServer(connectionString);
+                optionsBuilder.UseNpgsql(connectionString);
 
                 return new ApplicationDbContext(optionsBuilder.Options);
             }
