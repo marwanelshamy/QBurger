@@ -46,3 +46,7 @@ coverage/
 *.coverage
 .DS_Store
 Thumbs.db
+
+# Transient run logs from `dotnet run > run.log`
+run.log
+*.log

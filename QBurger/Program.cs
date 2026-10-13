@@ -1,15 +1,38 @@
 using QBurger.Infrastructure;
 using QBurger.Infrastructure.Data;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.Features;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.RateLimiting;
 using System.Threading.RateLimiting;
 using QBurger.Core.Models;
 using QBurger.Middleware;
 var builder = WebApplication.CreateBuilder(args);
 QuestPDF.Settings.License = QuestPDF.Infrastructure.LicenseType.Community;
+
+// Container platforms (Render, Railway, Koyeb, Fly) inject the port to listen on via
+// PORT and route traffic to it. Without this Kestrel binds its default port and the
+// platform's health check never succeeds, so the deploy is marked failed.
+var port = Environment.GetEnvironmentVariable("PORT");
+if (!string.IsNullOrWhiteSpace(port))
+    builder.WebHost.UseUrls($"http://+:{port}");
+
+// Those platforms also terminate TLS at their edge proxy and forward plain HTTP.
+// The app must trust X-Forwarded-Proto, otherwise Request.IsHttps is false and
+// UseHttpsRedirection redirects forever while CookieSecurePolicy.Always refuses to
+// issue the auth/antiforgery cookies.
+builder.Services.Configure<ForwardedHeadersOptions>(options =>
+{
+    options.ForwardedHeaders = ForwardedHeaders.XForwardedProto | ForwardedHeaders.XForwardedFor;
+
+    // The proxy's address is assigned by the platform and not knowable ahead of time,
+    // so the default loopback-only allow-list would drop the headers.
+    options.KnownNetworks.Clear();
+    options.KnownProxies.Clear();
+});
 
 // Cookies are marked Secure everywhere except Development, where the "http"
 // launch profile has no TLS and CookieSecurePolicy.Always would hard-fail the
@@ -90,6 +113,10 @@ builder.Services.Configure<FormOptions>(options =>
 
 var app = builder.Build();
 
+// Must run before HSTS, HTTPS redirection and anything else that inspects the scheme,
+// so they all see the original https:// request rather than the proxy's http:// hop.
+app.UseForwardedHeaders();
+
 // Configure the HTTP request pipeline.
 if (!app.Environment.IsDevelopment())
 {
@@ -122,6 +149,13 @@ app.MapControllerRoute(
 using (var scope = app.Services.CreateScope())
 {
     var context = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+
+    // Apply pending migrations at startup. A container host gives us no shell to run
+    // `dotnet ef database update` against, so without this the app would boot on an
+    // empty database and every query would fail. MigrateAsync is a no-op once the
+    // schema is current, and takes an advisory lock so concurrent instances are safe.
+    await context.Database.MigrateAsync();
+
     await SeedData.SeedAsync(context);
 
     var roleManager = scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole>>();

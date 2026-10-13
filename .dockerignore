@@ -1,0 +1,23 @@
+# Keep build context small and avoid copying host build output into the image,
+# which would otherwise shadow the container's own publish output.
+**/bin/
+**/obj/
+.vs/
+.git/
+.github/
+.claude/
+**/*.user
+**/*.suo
+
+# Never let local secrets into an image layer.
+**/appsettings.*.local.json
+**/appsettings.Production.json
+**/secrets.json
+**/.env
+**/.env.*
+**/*.pfx
+**/*.key
+
+Dockerfile
+.dockerignore
+README.md

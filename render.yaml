@@ -1,0 +1,36 @@
+# Render Blueprint — https://render.com/docs/blueprint-spec
+#
+# Deliberately no `databases:` block. Render's free PostgreSQL expires 30 days after
+# creation and is deleted 14 days later, which would take the site down on day 44.
+# The database lives on Neon's free tier instead (permanent, 1 GB), and is wired in
+# through DATABASE_URL below.
+services:
+  - type: web
+    name: qburger
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    region: frankfurt # closest Render region to Egypt
+    healthCheckPath: /
+
+    envVars:
+      - key: ASPNETCORE_ENVIRONMENT
+        value: Production
+
+      # Npgsql connection string for the Neon database.
+      # sync: false => Render prompts for the value and stores it encrypted;
+      # it is never committed to this file.
+      - key: ConnectionStrings__DefaultConnection
+        sync: false
+
+      # First-boot admin account. Without these the app disables the legacy admin
+      # and you are left with no way to sign in.
+      - key: AdminSeed__Email
+        sync: false
+      - key: AdminSeed__Password
+        sync: false
+
+      # Host allow-list. Replace with your real Render URL after the first deploy.
+      - key: AllowedHosts
+        value: qburger.onrender.com
