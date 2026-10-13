@@ -1,4 +1,5 @@
 ﻿using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
 using QBurger.Shared.Constants;
 using QBurger.Core.Models;
 
@@ -10,9 +11,14 @@ namespace QBurger.Infrastructure.Data
     {
         public static async Task SeedAsync(ApplicationDbContext context)
         {
-            // Guard: only seed once. If categories already exist, skip entirely.
+            // Guard: only seed once. If categories already exist, skip the bulk seed —
+            // but still run the image backfill below, which is idempotent and fixes
+            // databases that were seeded before the artwork was wired up.
             if (context.Categories.Any())
+            {
+                await BackfillImagesAsync(context);
                 return;
+            }
 
             // 1. Branches (real locations)
             var branch1 = new Branch
@@ -133,6 +139,9 @@ namespace QBurger.Infrastructure.Data
                 Name = e.Name,
                 Description = e.Desc,
                 Price = e.Price,
+                ImageUrl = ExtraImageFiles.TryGetValue(e.Name, out var extraImage)
+                    ? $"/uploads/{extraImage}"
+                    : null,
                 IsAvailable = true
             }).ToList();
             context.Extras.AddRange(extras);
@@ -150,6 +159,127 @@ namespace QBurger.Infrastructure.Data
             await context.SaveChangesAsync();
         }
 
+        // Menu photos that ship with the repo in wwwroot/uploads. Without these rows the
+        // products seed with no ProductImage and the site falls back to the burger emoji.
+        //
+        // Spelled out rather than derived from the product name: the files are served
+        // straight off disk, and Linux (the container host) is case-sensitive, so
+        // "Bashmelo-Beef.png" would 404 even though it works on Windows.
+        private static readonly Dictionary<string, string> ProductImageFiles = new()
+        {
+            ["Classic Burger"] = "Classic-Burger.png",
+            ["Pastrami Kiri"] = "Pastrami-Kiri.png",
+            ["Bashmelo Beef"] = "Bashmelo-beef.png",
+            ["Big Tasty"] = "Big-Tasty.png",
+            ["World End Beef"] = "World-End-Beef.png",
+            ["Rings Burger"] = "Rings-Burger.png",
+            ["Mushroom Burger"] = "Mushroom-Burger.png",
+            ["Sweet Onion Burger"] = "Sweet-Onion-Burger.png",
+            ["Flat Burger"] = "Flat-Burger.png",
+
+            ["Chicken Zinger"] = "Chicken-Zinger.png",
+            ["Chicken Ranch"] = "Chicken-Ranch.png",
+            ["Classic Chicken"] = "Classic-Chicken.png",
+            ["World End Chicken"] = "World-End-Chicken.png",
+            ["Flat Chicken"] = "Flat-Chicken.png",
+            ["Bashmelo Chicken"] = "Bashmelo-chicken.png",
+
+            ["Duetto Combo"] = "Duetto-Combo.png",
+            ["Chicken Strips Meal"] = "Chicken-Strips-Meal.png",
+            ["Chicken Nuggets"] = "Chicken-Nuggets.png",
+
+            ["Chicken Rizo"] = "Chicken-Rizo.png",
+            ["French Fries"] = "French-Fries.png",
+            ["Cheddar Cheese Fries"] = "Cheddar-Cheese-Fries.png",
+            ["Jalapeno Cheese Fries"] = "Jalapeno-Cheese-Fries.png",
+            ["Mozzarella Sticks"] = "Mozzarella-Sticks.png",
+
+            ["V Cola"] = "V-Cola.png"
+        };
+
+        // Drives the "الأكتر مبيعًا" row on the home page, which is hidden entirely when
+        // nothing is flagged. Four entries fill exactly one row of the row-cols-md-4 grid.
+        private static readonly HashSet<string> BestSellerNames = new()
+        {
+            "Classic Burger",
+            "Chicken Zinger",
+            "Big Tasty",
+            "World End Beef"
+        };
+
+        // Onion Rings and Sweet Chili have no artwork in the repo yet, so they are
+        // deliberately absent and render without an image.
+        private static readonly Dictionary<string, string> ExtraImageFiles = new()
+        {
+            ["Cheddar Cheese Sauce"] = "Cheddar-Cheese-Sauce.png",
+            ["Jalapeno"] = "Jalapeno.png",
+            ["Ranch"] = "Ranch.png",
+            ["Ketchup"] = "Ketchup.png",
+            ["BBQ"] = "BBQ.png",
+            ["Mustard"] = "Mustard.png",
+            ["Mayonnaise"] = "Mayonnaise.png"
+        };
+
+        /// <summary>
+        /// Attaches the bundled menu photos to any product or extra that has none.
+        /// Idempotent: products that already carry an image are left alone, so this is
+        /// safe on every startup and never overwrites an admin's uploaded artwork.
+        /// </summary>
+        private static async Task BackfillImagesAsync(ApplicationDbContext context)
+        {
+            var changed = false;
+
+            var productsWithoutImage = await context.Products
+                .Include(p => p.Images)
+                .Where(p => !p.Images.Any())
+                .ToListAsync();
+
+            foreach (var product in productsWithoutImage)
+            {
+                if (!ProductImageFiles.TryGetValue(product.Name, out var file))
+                    continue;
+
+                product.Images.Add(new ProductImage
+                {
+                    Url = $"/uploads/{file}",
+                    IsPrimary = true
+                });
+                changed = true;
+            }
+
+            // Only seed the best-seller flags when *nothing* is flagged, i.e. the site has
+            // never had them configured. Re-applying unconditionally would silently undo
+            // an admin un-flagging a product on every restart.
+            if (!await context.Products.AnyAsync(p => p.IsBestSeller))
+            {
+                var defaults = await context.Products
+                    .Where(p => BestSellerNames.Contains(p.Name))
+                    .ToListAsync();
+
+                foreach (var product in defaults)
+                {
+                    product.IsBestSeller = true;
+                    changed = true;
+                }
+            }
+
+            var extrasWithoutImage = await context.Extras
+                .Where(e => e.ImageUrl == null)
+                .ToListAsync();
+
+            foreach (var extra in extrasWithoutImage)
+            {
+                if (!ExtraImageFiles.TryGetValue(extra.Name, out var file))
+                    continue;
+
+                extra.ImageUrl = $"/uploads/{file}";
+                changed = true;
+            }
+
+            if (changed)
+                await context.SaveChangesAsync();
+        }
+
         private static List<Product> AddProducts(
             ApplicationDbContext context,
             Category category,
@@ -165,8 +295,18 @@ namespace QBurger.Infrastructure.Data
                     Description = item.Desc,
                     Price = item.Price,
                     Category = category,
-                    IsAvailable = true
+                    IsAvailable = true,
+                    IsBestSeller = BestSellerNames.Contains(item.Name)
                 };
+
+                if (ProductImageFiles.TryGetValue(item.Name, out var imageFile))
+                {
+                    product.Images.Add(new ProductImage
+                    {
+                        Url = $"/uploads/{imageFile}",
+                        IsPrimary = true
+                    });
+                }
 
                 if (item.OfferPrice.HasValue)
                 {
